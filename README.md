@@ -12,7 +12,13 @@ for diagnosis, treatment planning or other clinical decision-making.
 · [User manuals](docs/README.md)
 · [Software checks](https://kavehsame.github.io/Pelvic-X-ray-Measurements/tests/)
 
-## Hip templating in version 1.8.1
+[What changed in 1.8.2](docs/releases/v1.8.2.md)
+
+## Placement guide and optional Planning
+
+Select a measurement to see the next step on the right, with a looping example where available. The upper toolbar includes side selection, case navigation and **Export All / Load Next Image**. Fit the implant head before using either post-operative offset. The guide through its centre appears automatically and remains editable.
+
+To enable **Planning**, tick the box before **Start** on the web or near the top of the Slicer module. The controls appear below the guide. **Planning is experimental. Never rely on it for surgical planning or clinical decisions.**
 
 In **Planning**, **How It Works** explains how to prepare and verify an implant overlay. [Implant overlay guide](docs/implant-overlays.html)
 
@@ -40,7 +46,7 @@ export workflow. See [privacy and file handling](docs/privacy.md).
 1. Open a radiograph, enter an annotator name and choose an output folder.
 2. Place the calibration ball when one is available and place the pelvic reference
    at teardrop level whenever feasible.
-3. Select the anatomical side. Fit the native or implant head, then place the
+3. Select the anatomical side. **Right** is on screen left and **Left** is on screen right. Fit the native or implant head, then place the
    measurements manually or use **Auto-place points…**.
 4. Inspect and adjust every landmark. Read the results and export the case.
 
@@ -52,7 +58,7 @@ starting estimate, not an anatomical assessment.
 
 ## Install in Slicer
 
-Download **PelvicXrayMeasurements_1.8.1_Slicer_extension.zip** from the release.
+Use the **Slicer_extension.zip** bundle for the version you want to test.
 Extract it and keep the complete folder together. In Slicer, add the inner
 **PelvicXrayMeasurements** folder containing **PelvicXrayMeasurements.py** through
 **Application Settings → Modules → Additional module paths**, then restart Slicer.
@@ -72,8 +78,8 @@ The source retains one selected run for each edition:
 - [Slicer unit tests and full CSV replay](extension_source/SlicerPelvicXrayMeasurements/test_reports/current/index.html).
 - [Web unit tests and Chrome workflow replay](web/test_reports/current/index.html).
 
-The release check covers 118 Slicer unit tests, 70 web unit tests, all 413 rows of
-the native synthetic CSV replay, 18 Chrome workflow groups and 11 component-download
+The release check covers 118 Slicer unit tests, 75 web unit tests, all 413 rows of
+the native synthetic CSV replay, 19 Chrome workflow groups and 11 component-download
 scenarios. The presentation checks cover implant and fragment placement, implant captions on the exported PNG, inlay wear and the offline implant guide. A separate cross-edition replay checks Planning landmarks, template vertices and measurements after reordering a CSV.
 The web measurement replay compares 58 measurements and 81 numeric values with a fixed reference.
 Interactive checks include multi-guide placement, shaft morphology, four shaft

@@ -6,13 +6,17 @@ scene, coordinate CSV or annotated image.
 
 **Research use only.** This software is a research tool, not a medical device. It is not intended for diagnosis, treatment planning or other clinical decision-making.
 
-## Planning and implant wear
+## Placement guide and Planning
+
+The right dock shows instructions and looping examples for placement. The top toolbar repeats the side, navigation and export-and-advance controls. Select **Enable Planning** near the top of the module to show the experimental controls.
+
+**Planning is experimental. Never rely on it for surgical planning or clinical decisions.**
 
 In **Planning**, **How It Works** explains how to prepare and verify an implant overlay. [Implant overlay guide](PelvicXrayMeasurements/Resources/implant-overlays.html)
 
 The catalogue uses *MEDACTA Templates* (Medacta International) and *Mathys Templates* (Mathys Ltd. Bettlach), distributed with the OsiriX Team and volz.io’s *Hip Arthroplasty Templating Plugin*, version 3.6.5. [References and licence](PelvicXrayMeasurements/Resources/implant-overlays.html#sources)
 
-Version 1.8.1 labels each placed cup and stem in the PNG and CSV. The CSV keeps the resection coordinates and lengths. The Planning section includes 794 AP implant entries, straight and stepped cuts, retained-fragment placement and a single-film estimate of inlay wear. The full workflow is in [the extension manual](documentation.md#3-planning).
+The PNG and CSV identify each placed cup and stem. The CSV keeps the resection coordinates and lengths. Planning includes 794 AP implant entries, straight and stepped cuts and retained-fragment placement. Cup Center and the single-film estimate of inlay wear are available with Planning turned off. The full workflow is in [the extension manual](documentation.md#planning).
 
 ## Install the extension bundle
 

@@ -13,6 +13,10 @@ The application is hosted at
 [kavehsame.github.io/Pelvic-X-ray-Measurements/](https://kavehsame.github.io/Pelvic-X-ray-Measurements/).
 Preparation uses HTTPS GET requests to this same host. Component URLs are under
 **/Pelvic-X-ray-Measurements/app/components/** and return **application/json**.
+The browser can keep verified components while a download is in progress.
+After preparation it stores the verified runtime under a local cache key called
+`runtime.bin`. It never requests that file or a ZIP from the server. The ZIP
+downloads on the GitHub release page are for installation and self-hosting.
 There are no third-party runtime downloads during a visitor's session.
 
 Each JSON document contains a labelled base64 segment of the compressed runtime,

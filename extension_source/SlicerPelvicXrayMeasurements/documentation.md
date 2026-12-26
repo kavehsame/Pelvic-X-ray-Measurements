@@ -7,6 +7,14 @@ software. Completed clinical validation is not claimed.
 
 ## Version changelog
 
+### V1.8.2
+
+- Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.
+- Require the implant head centre for both post-operative offsets. Place the head guide automatically and keep it editable.
+- Make Planning optional. Add side selection, image navigation and export with advance to the top bar.
+- Show **Right** on screen left and **Left** on screen right, matching an AP radiograph. The active-side indicator moves with the selection.
+- Add AP reconstruction, cut height and the CPAH type based on the lateral centre-edge and neck-shaft angles.
+
 ### V1.8.1
 
 - The PNG and CSV identify each placed cup and stem by side, implant family and size.
@@ -112,6 +120,14 @@ An Extensions Manager listing is planned; use the direct bundle until catalog
 approval and factory packaging are complete. A source ZIP is not an Extensions
 Manager package. Avoid keeping two versions in Additional module paths.
 
+### Workspace
+
+The **Placement guide** on the right gives the next step. Where a recording is available, a short example repeats until you change tools. Use **Pause** to stop the animation and **Play** to watch it again. The neck examples follow **Use single guide** and **Lock to center**. For other tools, the written instructions describe the next point or line. The examples show one case. Always check the landmarks and side on your own image.
+
+The top bar repeats the side selector, previous and next image buttons and **Export All / Load Next Image**. The badge is blue for the patient's left and orange for the right. On a standard AP view the patient's left appears on your right. Check the image markers before placing points. Slicer keeps the badge movable within the image.
+
+The **Enable Planning** checkbox is near the top of the module. Leave it unchecked for measurements alone. Planning is experimental. Never rely on it for surgical planning or clinical decisions.
+
 ### Typical case workflow
 
 1. Load the radiograph into Slicer, or choose an `Input Folder` if you want the module to drive a one-by-one case workflow from disk.
@@ -141,7 +157,7 @@ Side-aware measurements therefore use:
 - the selected side (`Left` or `Right`),
 - the user-defined reference line.
 
-### Smart shared-landmark seeding
+### Shared pre-operative landmarks
 
 Several measurements share the same anatomical landmarks. To reduce repeated clicking, the module looks for already placed markups on the active side when a related tool is started. If a needed landmark is available, the new measurement is pre-filled with that point or with a short generated line through that point.
 
@@ -680,7 +696,11 @@ Two landmark points are compared using a pelvic baseline and parallel projection
 - The absolute value is shown as the magnitude.
 - Signed raw and signed corrected values are retained in the result structure and CSV.
 
-## 3. Planning
+## Planning
+
+**Planning is experimental. Never rely on it for surgical planning or clinical decisions.**
+
+Tick **Enable Planning** near the module title. The controls appear under the placement guide in the right dock. **AP Reconstruction…** opens a separate Slicer window. Clearing the checkbox hides the controls and cut-height fields. Existing annotations stay in the case.
 
 Select the side you want to work on. Use a calibration ball at hip level when available. PXM uses the horizontal and vertical pixel spacing recorded in the image. A fitted ball corrects the scale for magnification and immediately resizes placed implants around their pivots. Detector spacing alone or an ordinary PNG requires a ball. Each side can hold one straight cut, one stepped cut, one movable fragment, one cup template and one stem template.
 
@@ -702,6 +722,19 @@ The PNG labels each placed cup or stem with its side, family and catalogue size.
 
 Reopen a CSV or MRB to continue the plan. For a session-only implant, import the same pack to draw it again. If a 1.8.0 file names a custom template whose pack is missing, PXM preserves its ID and reports the size as unavailable until the pack is restored.
 
+### Compare an AP reconstruction
+
+1. Calibrate the image, draw the pelvic reference at the teardrops, then fit the native head and shaft axis. Place both leg-length landmarks to compare native and simulated leg-length difference.
+2. Place a cup and stem, then open **AP Reconstruction…** in Planning. PXM fills in the cup centre and opening when it can locate the opening guide on the source drawing. It reads the stem head options from the template records and estimates the distal stem axis from the lower-body outline when it can identify both walls. Check these guides on the image. Head option numbers follow the order in the template record.
+3. Open **Set or replace implant landmarks** if a guide is missing or needs adjustment. For the cup, mark the centre and both ends of the opening. For the stem axis, mark two points along the body. Enter a name to add a head option or to replace the coordinates of an existing option with that name. An applied button is highlighted. Click it again to clear the manual placement and restore the catalogue guide when available.
+4. Use **Cup to native head** or **Stem to native shaft** for initial alignment. Select an implant in the image and use the arrow keys to move it by 0.5 mm, or hold Shift for 2 mm. Alt (Option on macOS) with Left or Right rotates it by 0.2°. Add Shift for 1°.
+5. Use the main summary for projected length change, change in global offset and simulated leg-length difference. Open **More measurements** for the detailed comparison. Positive length change indicates lengthening. Leg-length difference is left minus right and holds any side without a complete plan fixed. Acetabular offset is measured from the midpoint of the pelvic reference. Femoral offset is the shortest distance from the head centre to the axis.
+6. Select **Preview reduction of retained fragment** after creating the retained fragment. The simulation translates the stem and fragment until the selected head reaches the cup centre. Turning the preview off restores the manual pose. The native radiograph and its measurement points stay in place.
+
+Mark **Lesser Trochanter Tip for Cut Height** on the native film. Results and CSV show its distance to the medial endpoint of each completed cut. Separate rows report straight and stepped cuts. Moving or rotating the retained fragment leaves the original tip, cut points and measured height fixed.
+
+**CPAH type** appears in Results when both the native lateral centre-edge angle (LCE) and the neck–shaft angle are available. LCE below 23° indicates undercoverage, 23–33° normal coverage, and above 33° overcoverage. Within each group the types are ordered by valgus (at least 140°), normal (120° to less than 140°), then varus (less than 120°). Those three groups give types I–III, IV–VI and VII–IX, respectively. [Published CPAH classification](https://pubmed.ncbi.nlm.nih.gov/41297778/)
+
 ### Implant references
 
 1. OsiriX Team and volz.io. *Hip Arthroplasty Templating Plugin* [software for OsiriX]. Version 3.6.5. OsiriX Foundation. [Plugin record](https://www.osirixfoundation.com/medacta/).
@@ -711,7 +744,7 @@ Reopen a CSV or MRB to continue the plan. For a session-only implant, import the
 
 [Licence terms](PelvicXrayMeasurements/Resources/implant-overlays.html#sources) · [Publisher's terms](https://www.osirixfoundation.com/medacta/)
 
-## 4. Post-Operative (THA)
+## 3. Post-Operative (THA)
 
 The `Post-Operative (THA)` section also shows `Femoral Shaft Axis` below `Implant Neck Axis`.
 This is the same shared bilateral shaft-axis tool described above, not a separate post-operative
@@ -934,41 +967,17 @@ Two short guide lines are placed along the visible implant stem, and a represent
 
 ### Acetabular Offset (Post-Op)
 
-**Definition**
+Fit **Implant Head Center** on the active side and draw the **Reference Line**. Select **Acetabular Offset**. One guide appears through the implant head centre. Draw the other at the pelvic landmark. Both stay perpendicular to the reference line. Drag the endpoints to adjust.
 
-This is the THA/post-operative version of acetabular offset.
-
-**Research context**
-
-It allows offset analysis after implantation without mixing results with the pre-operative measurements.
-
-**How it is measured in the module**
-
-- Same interaction as the pre-op version.
-- Stored in a completely separate result channel.
-
-**How it is calculated**
-
-- Same parallel-line distance construction as pre-op acetabular offset.
+The result is the perpendicular distance between the two guides.
 
 ### Femoral Offset (Post-Op)
 
-**Definition**
+Fit **Implant Head Center** on the active side and define the **Femoral Shaft Axis**. Select **Femoral Offset**. An editable guide appears through the implant head centre, parallel to the shaft axis. The result appears immediately.
 
-This is the THA/post-operative version of femoral offset.
+The result is the perpendicular distance between the guide and the shaft axis.
 
-**Research context**
-
-It allows direct comparison with pre-operative femoral offset.
-
-**How it is measured in the module**
-
-- Same interaction as the pre-op version.
-- Stored separately.
-
-**How it is calculated**
-
-- Same axis-parallel distance construction as pre-op femoral offset.
+Selecting either post-operative offset again starts it afresh from the current implant head centre. Drag the existing guide to adjust it without restarting. Reopening saved coordinates preserves your edits. Global offset appears once both offsets are available.
 
 ### Global Offset (Post-Op)
 
@@ -989,7 +998,7 @@ It summarizes the combined post-operative acetabular and femoral offset reconstr
 
 - `Post-Op Global Offset = Post-Op Acetabular Offset + Post-Op Femoral Offset`
 
-## 5. Points & Lines & Angles
+## 4. Points & Lines & Angles
 
 ### Point
 
@@ -1069,7 +1078,7 @@ Useful for custom geometric checks that are not covered by the predefined tools.
 - The reported angle is the acute angle between the two arms.
 - Locking affects the first arm geometry before the angle is evaluated.
 
-## 6. Contours
+## 5. Contours
 
 ### Pelvic contour tools
 
@@ -1139,7 +1148,7 @@ The `Femoral Shaft` contour tool captures the four cortex curves around the sele
 ### Active side
 
 - The `Active Side` selector determines which side receives new bilateral measurements.
-- A large moveable on-image badge shows the current active side and changes color when the side changes.
+- The moveable badge changes position and colour when you change sides.
 - The badge is a visual reminder only; it does not create measurement rows in CSV export and is hidden during annotated image export.
 - Changing the side does not delete or overwrite existing measurements.
 - Left and right results are stored independently.
@@ -1214,9 +1223,10 @@ The results panel groups the values under these headings.
 
 1. **Setup**
 2. **Pre-Operative**
-3. **Planning**
-4. **Post-Operative (THA)**
-5. **Points & Lines & Angles**
+3. **Post-Operative (THA)**
+4. **Points & Lines & Angles**
+
+The optional Planning tools add separate straight and stepped cut-height results.
 
 ### Units
 
