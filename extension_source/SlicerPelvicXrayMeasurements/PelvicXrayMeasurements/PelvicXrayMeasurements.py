@@ -70,6 +70,7 @@ from PelvicXrayMeasurementsConstants import (
 import PelvicXrayMeasurementsPlanning as planning
 from PelvicXrayMeasurementsPlanInteraction import PlanInteractionMixin
 from PelvicXrayMeasurementsWorkspace import WorkspaceMixin
+from PelvicXrayMeasurementsControls import ControlsMixin
 from PelvicXrayMeasurementsCalculations import MeasurementCalculationMixin
 import PelvicXrayMeasurementsTemplateDisplay as template_display
 from PelvicXrayMeasurementsAutoPlacement import (
@@ -148,6 +149,7 @@ class PelvicXrayMeasurements(ScriptedLoadableModule):
 
 class PelvicXrayMeasurementsWidget(
     WorkspaceMixin,
+    ControlsMixin,
     PlanInteractionMixin,
     WorkflowActionsMixin,
     AnnotationImageExportMixin,
@@ -220,6 +222,7 @@ class PelvicXrayMeasurementsWidget(
         measurement interface easier to follow and maintain.
         """
 
+        self._remove_shortcuts()
         self._remove_workspace()
         self._restore_standard_application_layout()
         self._detach_plan_view()
@@ -258,12 +261,14 @@ class PelvicXrayMeasurementsWidget(
         Slicer-facing widget stays readable while each subsection keeps its original setup order.
         """
 
+        self._build_guides()
         self._build_version_label()
         self.layout.addWidget(self._build_case_section())
         self.layout.addWidget(self._build_measurement_section())
         self.layout.addWidget(self._build_results_section())
         self.layout.addWidget(self._build_export_section())
         self._build_workspace()
+        self._install_shortcuts()
         self.layout.addStretch(1)
 
     def _build_version_label(self) -> None:
@@ -1574,14 +1579,7 @@ class PelvicXrayMeasurementsWidget(
         UI layout uniform across many tools.
         """
 
-        checkbox = qt.QCheckBox("Hide")
-        checkbox.setChecked(False)
-        checkbox.setToolTip("Hide this measurement overlay on the image.")
-        checkbox.connect(
-            TOGGLED_BOOL_SIGNAL,
-            lambda checked, key=measurement_key: self.on_measurement_visibility_toggled(key, checked),
-        )
-        self._register_measurement_visibility_check(measurement_key, checkbox)
+        visibility = self._visibility_button(measurement_key, button)
 
         row_widget = qt.QWidget()
         row_layout = qt.QHBoxLayout(row_widget)
@@ -1590,7 +1588,7 @@ class PelvicXrayMeasurementsWidget(
         row_layout.addWidget(button, 1)
         for extra_widget in extra_widgets or []:
             row_layout.addWidget(extra_widget, 0)
-        row_layout.addWidget(checkbox, 0)
+        row_layout.addWidget(visibility, 0)
         return row_widget
 
     def _counted_measurement_row_widget(
@@ -1605,14 +1603,7 @@ class PelvicXrayMeasurementsWidget(
         tools.
         """
 
-        checkbox = qt.QCheckBox("Hide")
-        checkbox.setChecked(False)
-        checkbox.setToolTip("Hide this measurement overlay on the image.")
-        checkbox.connect(
-            TOGGLED_BOOL_SIGNAL,
-            lambda checked, key=measurement_key: self.on_measurement_visibility_toggled(key, checked),
-        )
-        self._register_measurement_visibility_check(measurement_key, checkbox)
+        visibility = self._visibility_button(measurement_key, button)
 
         row_widget = qt.QWidget()
         row_layout = qt.QHBoxLayout(row_widget)
@@ -1622,13 +1613,8 @@ class PelvicXrayMeasurementsWidget(
         row_layout.addWidget(button, 1)
         for extra_widget in extra_widgets or []:
             row_layout.addWidget(extra_widget, 0)
-        row_layout.addWidget(checkbox, 0)
+        row_layout.addWidget(visibility, 0)
         return row_widget
-
-    def _register_measurement_visibility_check(self, measurement_key: Any, checkbox: Any) -> None:
-        """Register one of possibly several visibility checkboxes for a measurement."""
-
-        self.measurement_visibility_checks.setdefault(measurement_key, []).append(checkbox)
 
     def _active_side_badge_position(self, image_node: Any) -> Any:
         """Return an out-of-the-way default image position for the moveable active-side badge."""
@@ -3005,18 +2991,17 @@ class PelvicXrayMeasurementsWidget(
         return bool(measurement.get("defined"))
 
     def _sync_measurement_visibility_checks(self) -> None:
-        """Update measurement visibility checkboxes from the logic state. The widget reflects scene
-        truth rather than assuming the user last touched the UI control.
-        """
+        """Synchronise the eye icons, including tools with more than one row."""
 
-        for measurement_key, checkboxes in self.measurement_visibility_checks.items():
+        for measurement_key, buttons in self.measurement_visibility_checks.items():
             visible = self.logic.measurement_visible(
                 measurement_key, self._measurement_side_key(measurement_key)
             )
-            for checkbox in checkboxes:
-                checkbox.blockSignals(True)
-                checkbox.setChecked(not visible)
-                checkbox.blockSignals(False)
+            for eye in buttons:
+                blocked = eye.blockSignals(True)
+                eye.setChecked(not visible)
+                eye.setToolTip(("Hide " if visible else "Show ") + eye.property("measurementLabel"))
+                eye.blockSignals(blocked)
 
     def _sync_measurement_button_states(self, results: Any) -> None:
         """Refresh measurement button colours and enabled states from current results. Centralized

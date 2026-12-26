@@ -166,6 +166,7 @@ class WorkspaceMixin:
 
     def _show_workspace(self, visible):
         self._workspace_active = visible
+        self._shortcut_focus()
         for widget in (self._workspace_dock, self._workspace_toolbar):
             if widget is not None:
                 widget.setVisible(visible)

@@ -95,6 +95,11 @@ svg { display: block; width: 16px; height: 16px; flex: 0 0 auto; }
 .tool-button[data-active=true]:hover:not(:disabled) { background: var(--accent-hi); }
 .check { color: var(--subtle); display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; }
 .check:has(input:disabled) { opacity: .45; cursor: default; }
+.visibility { display: grid; place-items: center; padding: 3px; width: 35px; min-height: 30px; border-color: transparent; color: var(--subtle); }
+.visibility svg { width: 21px; height: 21px; pointer-events: none; }
+.visibility[aria-pressed=true] svg:last-child, .visibility[aria-pressed=false] svg:first-child { display: none; }
+.visibility[aria-pressed=false] { color: #edc78d; background: #30291f; }
+.visibility:hover:not(:disabled) { color: var(--ink); }
 .tool-options { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 7px 15px; padding: 0 0 3px 3px; }
 .tool-row[data-help="bone_fragment"], .tool-row[data-help="template_stem"] { margin-top: 10px; }
 .overlay-import-row { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
@@ -178,6 +183,11 @@ dialog::backdrop { background: #040809b0; }
 .dialog-heading h2 { font-size: 16px; }
 .dialog-content { padding: 12px 15px; }
 .dialog-content .hint { margin: 6px 0 10px; }
+#shortcuts .dialog-heading { position: sticky; top: 0; background: var(--panel); }
+#shortcut-list h3 { margin: 3px 0 6px; color: var(--accent); font-size: 13px; }
+#shortcut-list section { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 33px; }
+#shortcuts kbd { display: inline-block; font: 600 13px/1.5 system-ui, sans-serif; min-width: 32px; text-align: center; white-space: nowrap; padding: 1px 8px; border-radius: 5px; background: var(--control); color: var(--ink); border: 1px solid var(--rule-strong); border-bottom-width: 2px; }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
 #auto-features .check { display: flex; padding: 5px 0; }
 .window-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 9px; }
@@ -248,14 +258,16 @@ dialog::backdrop { background: #040809b0; }
 #planning-pane .overlay-guide-link { padding-inline: 5px; }
 #planning-pane .overlay-import-row button { padding-inline: 4px; gap: 3px; }
 #switch-pane { display: none; }
-@media (max-width: 1280px) {
+@media (max-width: 1380px) {
   .app-header:has(#quick-actions:not([hidden])) .local-tag { display: none; }
   .app-header { padding-inline: 12px; gap: 9px; }
   #quick-actions { gap: 9px; }
 }
-@media (max-width: 1050px) {
+@media (max-width: 1130px) {
   .app-header:has(#quick-actions:not([hidden])) { flex-wrap: wrap; padding-block: 7px; }
   #quick-actions { order: 3; width: 100%; gap: 18px; }
+}
+@media (max-width: 1050px) {
   .workspace, .workspace.with-planning { grid-template-columns: 292px minmax(0, 1fr) 225px; }
   .workspace.with-planning { grid-template-columns: 284px minmax(0, 1fr) 262px; }
   .sidebar-body { padding-inline: 9px; }
@@ -280,6 +292,9 @@ dialog::backdrop { background: #040809b0; }
   #placement-help { padding: 8px 12px; }
 }
 @media (max-width: 600px) {
+  .app-header { flex-wrap: wrap; }
+  .header-actions { max-width: 100%; }
+  .brand { flex: 1 1 145px; }
   .wordmark strong { font-size: 12px; }
   .wordmark small, .header-actions button, #quick-actions { font-size: 11px; }
   .brand img { width: 28px; height: 28px; }

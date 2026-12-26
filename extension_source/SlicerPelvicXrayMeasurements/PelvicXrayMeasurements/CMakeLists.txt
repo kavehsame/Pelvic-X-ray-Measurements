@@ -4,6 +4,7 @@ set(MODULE_PYTHON_SCRIPTS
   ${MODULE_NAME}.py
   PelvicXrayMeasurementsLib/__init__.py
   PelvicXrayMeasurementsLib/PelvicXrayMeasurementsWorkspace.py
+  PelvicXrayMeasurementsLib/PelvicXrayMeasurementsControls.py
   PelvicXrayMeasurementsLib/PelvicXrayMeasurementsCalculations.py
   PelvicXrayMeasurementsLib/PelvicXrayMeasurementsAutoPlacement.py
   PelvicXrayMeasurementsLib/PelvicXrayMeasurementsCSVImport.py
@@ -53,6 +54,9 @@ set(MODULE_PYTHON_RESOURCES
   Resources/PlacementHelp/stem_alignment.gif
   Resources/PlacementHelp/tonnis.gif
   Resources/PlacementHelp/tools.json
+  Resources/shortcuts.json
+  Resources/Icons/eye.svg
+  Resources/Icons/eye-off.svg
   Resources/Icons/${MODULE_NAME}.svg
   Resources/Icons/${MODULE_NAME}.png
   Resources/morphology_parameters_pothong_2023.png

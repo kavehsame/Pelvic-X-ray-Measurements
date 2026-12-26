@@ -1,0 +1,16 @@
+{
+  "Images and files": [
+    ["Left", "case-prev", "Previous image"],
+    ["Right", "case-next", "Next image"],
+    ["S", "export-all", "Export All and stay on this image"],
+    ["Shift+S", "top-export", "Export All and load the next image"],
+    ["F", "fit", "Fit image to view"]
+  ],
+  "Measurements": [
+    ["C", "tool-calibration", "Calibration Ball"],
+    ["R", "tool-reference", "Reference Line"],
+    ["H", "tool-femur_head", "Femur Head"],
+    ["I", "tool-implant_head", "Implant Head Center"],
+    ["A", "auto-place", "Auto-place points"]
+  ]
+}
