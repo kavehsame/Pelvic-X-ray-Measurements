@@ -16,6 +16,8 @@ def check_planning(widget, volume, points, events):
     import PelvicXrayMeasurementsPlanning as plan
     from PelvicXrayMeasurementsCSVImport import prepare_csv, apply_csv
 
+    widget.enable_planning.setChecked(True)
+    events()
     logic = widget.logic
     widget.side_selector.setCurrentIndex(0)
     events()
@@ -107,6 +109,9 @@ def check_planning(widget, volume, points, events):
     assert side()["straight_resection"]["defined"]
     draw("stepped_resection", [(20, 20), (23, 24), (40, 24)])
     np.testing.assert_allclose(side()["stepped_resection"]["correctedValue"], 22)
+    draw("cut_height_landmark", [(23, 24)])
+    np.testing.assert_allclose(side()["stepped_cut_height"]["correctedValue"], 5)
+    assert widget.planning_values["left", "stepped_cut_height"].text == "5.0 mm"
     draw("bone_fragment", [(40, 42), (20, 42)])
     assert widget._selected_plan_kind == "fragment" and widget._plan_view[2].GetVisibility()
     start = np.rint(widget._screen(logic._defined_points(target)[0])).astype(int)
@@ -127,6 +132,8 @@ def check_planning(widget, volume, points, events):
     iren.InvokeEvent("LeftButtonReleaseEvent")
     widget._set_plan_points(neighbour, [])
     events()
+    np.testing.assert_allclose(logic._defined_points(logic.get_node("left_planningLesserTrochanterTip")), [(23, 24, 0)])
+    assert widget.planning_values["left", "stepped_cut_height"].text == "5.0 mm"
     preview = logic._fragment_preview
     assert preview and preview.GetAttribute("PXM.FragmentSource") == volume.GetID()
     moved = slicer.util.arrayFromVolume(preview)
@@ -182,6 +189,32 @@ def check_planning(widget, volume, points, events):
     assert "example/asymmetric-stem/1" in plan.ITEMS
     fields=widget.planning_fields["template_stem"]
     assert fields["family"].findData("Synthetic demonstration")>=0
+    widget.open_reconstruction.click()
+    events()
+    assert widget.reconstruction_window.visible and not widget.reconstruction_window.modal
+    draw("plan_cup_landmarks", [(56, 48), (53, 45), (59, 51)])
+    assert widget._measurement_is_applied(logic.latest_results, "plan_cup_landmarks")
+    widget.planning_buttons["plan_cup_landmarks"].click()
+    events()
+    assert not widget._measurement_is_applied(logic.latest_results, "plan_cup_landmarks")
+    draw("plan_cup_landmarks", [(56, 48), (53, 45), (59, 51)])
+    draw("plan_stem_axis", [(38, 48), (38, 20)])
+    widget.reconstruction_head_name.setText("Standard")
+    draw("plan_stem_head", [(56, 53)])
+    widget.reconstruction_head_name.setText("Long")
+    draw("plan_stem_head", [(58, 55)])
+    widget.reconstruction_head.setCurrentIndex(widget.reconstruction_head.findData("Standard"))
+    # The fixture's displayed superior direction is −RAS y.
+    np.testing.assert_allclose(side()["reconstruction"]["leg_change"], -5, atol=1e-8)
+    assert "Projected length change" in widget.reconstruction_summary.text
+    assert widget.reconstruction_reduce.enabled
+    manual = logic._defined_points(target)[0].copy()
+    widget.reconstruction_reduce.click()
+    np.testing.assert_allclose(side()["reduction_shift"], [0, -5, 0], atol=1e-8)
+    np.testing.assert_allclose(logic._defined_points(target)[0], manual)
+    reduced_head = logic._defined_points(logic.get_node("left_plannedStemHead"))
+    np.testing.assert_allclose(reduced_head, [(56, 48, 0)], atol=1e-8)
+    assert len(widget.cpah_values) == 2 and "background" in widget.cpah_values["left"].styleSheet
     logic.set_case_comments("Planning, bilateral\nmasked case")
     with tempfile.TemporaryDirectory(prefix="pxm_planning_") as folder:
         source = Path(logic.export_csv(folder, volume)["csvPath"])
@@ -192,6 +225,7 @@ def check_planning(widget, volume, points, events):
         for _, suffix, _ in plan.LENGTH_FIELDS:
             assert "Left_" + suffix in results, suffix
         assert float(results["Left_PostOp_ProjectedHeadPenetration"]["corrected_value_mm"]) == 5.0
+        np.testing.assert_allclose(float(results["Left_Planning_LegLengthChange"]["corrected_value_mm"]), -5)
         rows.append({"section": "point", "name": "Future tool", "details": "right_futureRole"})
         random.Random(49).shuffle(rows)
         shuffled = Path(folder) / "shuffled.csv"
@@ -201,6 +235,8 @@ def check_planning(widget, volume, points, events):
             writer.writerows(rows)
         saved = prepare_csv(logic, shuffled, volume)
         for key in plan.TOOLS:
+            if key in plan.LANDMARK_TOOLS:
+                continue
             if key.startswith("template_") and not plan.default_template(key.removeprefix("template_")):
                 continue
             assert "left_" + plan.TOOLS[key][1] in saved[1], key
@@ -211,6 +247,11 @@ def check_planning(widget, volume, points, events):
         assert logic.case_comments() == "Planning, bilateral\nmasked case"
         assert logic._fragment_preview.GetAttribute("PXM.FragmentSource") == volume.GetID()
         assert logic.get_node("left_fragmentBoundary").GetAttribute(plan.FRAGMENT_CUT) == "stepped"
+        assert widget.reconstruction_head.currentText == "Standard"
+        np.testing.assert_allclose(side()["reduction_shift"], [0, -5, 0], atol=1e-8)
+        widget.reconstruction_reduce.click()
+        assert side()["reduction_shift"] is None
+        np.testing.assert_allclose(logic._defined_points(target)[0], manual)
         assert np.count_nonzero(slicer.util.arrayFromVolume(logic._fragment_preview) != original)
         assert widget._capture_annotation_image(volume).width() >= 2048
         # Load the previous release's original full export after shuffling both axes of the table.

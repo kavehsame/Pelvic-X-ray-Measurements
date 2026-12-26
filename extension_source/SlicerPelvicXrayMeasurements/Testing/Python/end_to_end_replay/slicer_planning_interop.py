@@ -45,7 +45,7 @@ def main():
     for row, col, value in expected["pixels"]:
         assert abs(float(preview[row, col]) - value) <= 1
     assert logic.case_comments() == "Oblique, mirrored"
-    assert {key for _, key in widget.planning_values} == {"inlay_wear"}
+    assert {key for _, key in widget.planning_values} == {"inlay_wear", "straight_cut_height", "stepped_cut_height"}
     for show_values in (False, True):
         widget.display_measurements_on_image = show_values
         with patch.object(widget, "_draw_measurement_overlay_on_image", wraps=widget._draw_measurement_overlay_on_image) as draw:

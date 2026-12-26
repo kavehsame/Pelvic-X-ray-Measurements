@@ -99,7 +99,8 @@ def main():
     place("template_cup", [(72, 44)])
     placed["right", "cup"] = right_cup
     snap = s.snapshot()
-    roles = [
+    inferred = {f"left_{role}" for role in ("plannedCupCentre", "plannedCupOpening", "plannedStemAxis", "plannedStemHead")}
+    roles = {
         "left_cupShellPoints",
         "left_cupShellCenter",
         "left_fragmentBoundary",
@@ -108,7 +109,7 @@ def main():
         "left_resectionStepped",
         "left_planningCupAnchorOutline",
         "left_planningStemAnchorOutline",
-    ]
+    } | inferred
     transform = index_transform(s.base_image.shape, s.turns, s.mirrored)
     coords = {}
     def recorded(snapshot, controller):
@@ -121,6 +122,7 @@ def main():
             coords[markup["role"]] = (
                 np.column_stack((arr, np.zeros(len(arr)), np.ones(len(arr)))) @ transform.T
             )[:, :2].tolist()
+    assert inferred <= coords.keys()
     moved = planning.compose_fragments(s.image.pixels, snap["fragments"])
     pixels = []
     for y, x in [(60, 29), (74, 62), (80, 65), (83, 61), (90, 70)]:

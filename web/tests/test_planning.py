@@ -78,6 +78,8 @@ def test_planning_and_wear_bilateral_csv_and_scene(tmp_path):
     assert value("right", "inlay_wear") is None
     place(c, "straight_resection", [(40, 60), (50, 60)])
     place(c, "stepped_resection", [(40, 65), (43, 69), (51, 69)])
+    place(c, "cut_height_landmark", [(43, 64)])
+    assert value("left", "straight_cut_height") == pytest.approx(6.25)
     assert value("left", "stepped_resection") == pytest.approx(16.25)
     assert value("left", "step_medial") == pytest.approx(6.25)
     c.planning_options({"key": "bone_fragment", "cut": "stepped"})
@@ -86,6 +88,9 @@ def test_planning_and_wear_bilateral_csv_and_scene(tmp_path):
     place(c, "fragment_pose", [(70, 69)])
     c.planning_options({"key": "fragment_pose", "angle": 30})
     assert len(s.snapshot()["fragments"]) == 1
+    np.testing.assert_allclose(c.points_for_role("left_planningLesserTrochanterTip"),
+                               [c.current_image_node().from_image([43, 64])])
+    assert value("left", "straight_cut_height") == pytest.approx(6.25)
     for component in ("cup", "stem"):
         choices = [
             i
@@ -114,6 +119,7 @@ def test_planning_and_wear_bilateral_csv_and_scene(tmp_path):
     assert float(measure["Left_PostOp_ProjectedHeadPenetration"]["corrected_value_mm"]) == pytest.approx(6.25)
     assert float(measure["Right_PostOp_ProjectedHeadPenetration"]["raw_value"]) == 0
     assert all("Left_" + suffix in measure for _, suffix, _ in planning.LENGTH_FIELDS)
+    assert float(measure["Left_Planning_StraightResection_CalcarToLesserTrochanterTip"]["corrected_value_mm"]) == pytest.approx(6.25)
     _, scene = read_mrb(write_mrb(s.image, c, s.case_name, s.get_settings()))
     before = s.snapshot()
     for saved in [read_csv(shuffle_csv(path.read_bytes())), scene]:
@@ -155,6 +161,103 @@ def test_moved_fragment_samples_the_intact_source():
     )
     rotated = np.array(plan["matrix"]) @ [5, 2, 1]
     np.testing.assert_allclose(rotated, [4, 4], atol=1e-10)
+
+
+def test_reconstruction_follows_pose_and_keeps_manual_fragment(tmp_path):
+    session = open_case()
+    c = session.controller
+    scale = 1.25
+    place(c, "calibration", [(10, 20), (20, 10), (30, 20)])
+    place(c, "reference", [(15, 60), (75, 60)])
+    place(c, "femur_head", [(52, 44), (60, 36), (68, 44)])
+    place(c, "shaft_axis", [(68, 64), (78, 64), (68, 83), (78, 83)])
+    place(c, "lld", [(32, 62), (67, 62)])
+    place(c, "straight_resection", [(57, 58), (75, 58)])
+    c.retained_bone(mode="manual", kind="straight")
+    assert c.place(82, 82) and c.place(49, 83)
+    c.expire_placement()
+    for kind in ("cup", "stem"):
+        item = planning.default_template(kind, "left")
+        assert item is not None
+        c.planning_options({"key": "template_" + kind, "choice": {"id": item["id"], "angle": 0}})
+        place(c, "template_" + kind, [(65, 47)])
+    place(c, "plan_cup_landmarks", [(64, 47), (62, 44), (67, 49)])
+    place(c, "plan_stem_axis", [(74, 59), (75, 75)])
+    c.start("plan_stem_head", "Standard")
+    assert c.place(64, 42)
+    c.start("plan_stem_head", "Long")
+    assert c.place(62, 41)
+    assert session.settings.pelvic_head_options[-2:] == ["Standard", "Long"]
+    target = c.planning_node("left", "fragment_pose").points[0].copy()
+    before = c.planning_node("left", "template_stem").points[0].copy()
+    assert c.reconstruction_action({"operation": "head", "kind": "stem", "label": "Standard"})
+    np.testing.assert_allclose(c.planning_node("left", "template_stem").points[0], before)
+    projected = session.settings.pelvic_reconstruction_left
+    assert projected["leg_change"] * scale == pytest.approx(6.25)
+    assert projected["centre_lateral"] * scale == pytest.approx(5)
+    assert session.settings.pelvic_reconstruction_balance["planned_lld"] * scale == pytest.approx(6.25)
+    assert c.reconstruction_action({"operation": "reduce", "checked": True})
+    np.testing.assert_allclose(session.settings.pelvic_reduction_shift_left, [0, -5, 0], atol=1e-8)
+    np.testing.assert_allclose(c.planning_node("left", "fragment_pose").points[0], target)
+    volume = c.current_image_node()
+    np.testing.assert_allclose(c.points_for_role("left_plannedStemHead"), [volume.from_image([64, 47])])
+
+    path = tmp_path / "reconstruction.csv"
+    write_case_csv(path, c, session.case_name, "Research Reader")
+    append_csv_metadata(path, session.get_settings(), session.image)
+    rows = {r["name"]: r for r in csv.DictReader(io.StringIO(path.read_text("utf-8-sig")))}
+    assert float(rows["Left_Planning_LegLengthChange"]["corrected_value_mm"]) == pytest.approx(6.25)
+    assert "Left_Planning_SimulatedGlobalOffset" in rows
+    restored = open_case()
+    restored.restore(read_csv(shuffle_csv(path.read_bytes())))
+    assert restored.settings.pelvic_head_option == "Standard"
+    np.testing.assert_allclose(restored.settings.pelvic_reduction_shift_left, [0, -5, 0], atol=1e-8)
+    assert c.reconstruction_action({"operation": "reduce", "checked": False})
+    np.testing.assert_allclose(c.points_for_role("left_plannedStemHead"), [volume.from_image([64, 42])])
+    assert c.reconstruction_action({"operation": "nudge", "kind": "stem", "key": "Right"})
+    assert np.linalg.norm(c.planning_node("left", "template_stem").points[0] - before) * scale == pytest.approx(.5)
+    assert c.reconstruction_action({"operation": "align", "kind": "stem"})
+    axis = c.points_for_role("left_plannedStemAxis")
+    for point in axis:
+        assert planning.shaft_offset(point, c.points_for_role("left_shaftAxis")) == pytest.approx(0, abs=1e-8)
+
+
+def test_cpah_published_matrix_and_boundaries():
+    lce = (-1, 23, 33.001)
+    neck = (140, 120, 119.999)
+    assert [planning.cpah_type(c, n) for c in lce for n in neck] == [
+        "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX",
+    ]
+    assert planning.cpah_type(33, 139.999) == "V"
+    assert planning.cpah_type(22.999, 140) == "I"
+    assert planning.cpah_type(33, None) is None
+    assert planning.cpah_type(np.nan, 130) is None
+
+
+def test_catalogue_guides_and_reversible_manual_override():
+    s = open_case()
+    c = s.controller
+    place(c, "calibration", [(10, 20), (20, 10), (30, 20)])
+    place(c, "reference", [(15, 60), (75, 60)])
+    for kind, ident in (("cup", "Mathys/52.34.1006"), ("stem", "Mathys/52.34.0201")):
+        c.planning_options({"key": "template_" + kind, "choice": {"id": ident, "angle": 0}})
+        place(c, "template_" + kind, [(65, 47)])
+    assert s.settings.pelvic_reconstruction_geometry == {"cup": True, "axis": True, "head": True}
+    assert s.settings.pelvic_head_option == "Option 3"
+    planned = c.points_for_role("left_plannedCupCentre")[0].copy()
+    place(c, "plan_cup_landmarks", [(64, 47), (62, 44), (67, 49)])
+    assert s.settings.pelvic_applied_plan_cup_landmarks
+    assert not np.allclose(c.points_for_role("left_plannedCupCentre")[0], planned)
+    c.start("plan_cup_landmarks")
+    assert c._active_node is None and not s.settings.pelvic_applied_plan_cup_landmarks
+    np.testing.assert_allclose(c.points_for_role("left_plannedCupCentre")[0], planned)
+    assert c.reconstruction_action({"operation": "head", "kind": "stem", "label": "Option 1"})
+    c.start("plan_stem_head", "Option 1")
+    assert c.place(66, 46)
+    assert s.settings.pelvic_manual_head_options == ["Option 1"]
+    c.start("plan_stem_head", "Option 1")
+    assert c._active_node is None and not s.settings.pelvic_manual_head_options
+    assert s.settings.pelvic_head_option == "Option 3"
 
 
 def test_unavailable_template_does_not_erase_other_measurements():
