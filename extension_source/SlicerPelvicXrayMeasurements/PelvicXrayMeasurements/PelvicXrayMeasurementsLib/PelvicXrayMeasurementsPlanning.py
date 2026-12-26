@@ -20,7 +20,15 @@ ROTATION_ROLES = {
 FRAGMENT_CUT = "PelvicXrayMeasurements.FragmentCut"
 VIEW_AXES = "PelvicXrayMeasurements.PlanningViewAxes"
 FRAGMENT_ANGLE = "PelvicXrayMeasurements.FragmentAngle"
+IMPLANT_LANDMARKS = "PelvicXrayMeasurements.PlanningLandmarks"
+REDUCE_FRAGMENT = "PelvicXrayMeasurements.ReduceFragment"
 CUT_ROLES = {"straight": "resectionStraight", "stepped": "resectionStepped"}
+LANDMARK_TOOLS = {
+    "plan_cup_landmarks": ("cup", "cup"),
+    "plan_stem_axis": ("stem", "axis"),
+    "plan_stem_head": ("stem", "head"),
+}
+PLAN_ATTRIBUTES = (TEMPLATE_ATTRIBUTE, FRAGMENT_CUT, FRAGMENT_ANGLE, VIEW_AXES, IMPLANT_LANDMARKS, REDUCE_FRAGMENT)
 
 
 # Both editions also accept independent, session-only vector overlay packs.
@@ -39,6 +47,17 @@ def read_catalog():
 
 ITEMS = read_catalog()
 ARTWORK = frozenset(item["image"] for item in ITEMS.values() if "image" in item)
+
+
+def read_catalogue_landmarks():
+    for folder in (Path(__file__).parent, Path(__file__).resolve().parents[1] / "Resources"):
+        path = folder / "planning_landmarks.json"
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return {}
+
+
+CATALOGUE_LANDMARKS = read_catalogue_landmarks()
 
 
 @lru_cache(maxsize=1)
@@ -130,6 +149,10 @@ TOOLS = {
         (0.96, 0.42, 0.74),
         "Mark the medial end, the corner of the step and the lateral end.",
     ),
+    "cut_height_landmark": (
+        "Lesser Trochanter Tip for Cut Height", "planningLesserTrochanterTip", 1,
+        (1.0, 0.73, 0.32), "Mark the lesser-trochanter tip used as the cut-height reference.",
+    ),
     "bone_fragment": (
         "Retained Bone Fragment Placement",
         "fragmentBoundary",
@@ -162,6 +185,14 @@ for component, colour in zip(
         colour,
         "Drag the implant to move it. Drag the round handle to rotate about its pivot, or enter an angle.",
     )
+TOOLS.update({
+    "plan_cup_landmarks": ("Set Cup Centre and Opening", "planCupDraft", 3, (0.28, 0.84, 1.0),
+                           "Mark the cup centre and both ends of the opening line on the placed cup."),
+    "plan_stem_axis": ("Set Stem Body Axis", "planStemAxisDraft", 2, (1.0, 0.72, 0.31),
+                       "Mark two points on the placed stem body axis."),
+    "plan_stem_head": ("Set Stem Head Centre", "planStemHeadDraft", 1, (1.0, 0.72, 0.31),
+                       "Mark the head centre for the named neck or head option on the placed stem."),
+})
 # Result key, stable CSV suffix and descriptive label.
 LENGTH_FIELDS = (
     ("straight_resection", "Planning_StraightResection_Length", "Straight cut"),
@@ -177,6 +208,8 @@ LENGTH_FIELDS = (
         "Stepped cut · total",
     ),
     ("inlay_wear", "PostOp_ProjectedHeadPenetration", "Inlay wear estimate"),
+    ("straight_cut_height", "Planning_StraightResection_CalcarToLesserTrochanterTip", "Straight cut height"),
+    ("stepped_cut_height", "Planning_SteppedResection_CalcarToLesserTrochanterTip", "Stepped cut height"),
 )
 WEAR_HELP = "Projected distance between implant head and shell centres on this film. Serial films are needed to measure change."
 
@@ -187,7 +220,10 @@ def extra_roles(key):
         return ["cupShellCenter", "cupShellCircle", "inlayWearLine"]
     if key == "bone_fragment":
         return ["fragmentSourceOutline"]
-    if key == "stepped_resection" or key.startswith("template_"):
+    if key.startswith("template_"):
+        component = key.removeprefix("template_")
+        return [role + "Outline", *(base for base, kind, _line in PLAN_GEOMETRY.values() if component == kind)]
+    if key == "stepped_resection":
         return [role + "Outline"]
     return []
 
@@ -213,10 +249,11 @@ def node_specs(side):
         else:
             add(role, title, kind, color, labels, completionCount=count)
         for derived in extra_roles(key):
+            geometry = next((line for base, _, line in PLAN_GEOMETRY.values() if base == derived), None)
             kind = {
                 "cupShellCenter": "MarkupsFiducial",
                 "inlayWearLine": "MarkupsLine",
-            }.get(derived, "Model")
+            }.get(derived, "Model") if geometry is None else ("MarkupsLine" if geometry else "MarkupsFiducial")
             add(
                 derived,
                 derived,
@@ -228,7 +265,7 @@ def node_specs(side):
     return specs
 
 
-def cut_lengths(straight, stepped):
+def cut_lengths(straight, stepped, tip=()):
     values = {}
     if len(straight) == 2:
         values["straight_resection"] = float(np.linalg.norm(np.subtract(*straight)))
@@ -239,6 +276,11 @@ def cut_lengths(straight, stepped):
             step_lateral=float(lengths[1]),
             stepped_resection=float(sum(lengths)),
         )
+    if len(tip) == 1:
+        for kind, path, count in (("straight", straight, 2), ("stepped", stepped, 3)):
+            if len(path) == count:
+                # The resection tools place their medial endpoint first.
+                values[kind + "_cut_height"] = float(np.linalg.norm(path[0] - tip[0]))
     return values
 
 
@@ -375,6 +417,10 @@ def validate_attributes(role, attrs):
     ):
         kind = "cup" if base == "planningCupAnchor" else "stem"
         template_choice(kind, attrs[TEMPLATE_ATTRIBUTE], side, allow_missing=True)
+    if IMPLANT_LANDMARKS in attrs and base in ("planningCupAnchor", "planningStemAnchor"):
+        read_landmarks(attrs[IMPLANT_LANDMARKS])
+    if REDUCE_FRAGMENT in attrs and base == "fragmentTarget" and attrs[REDUCE_FRAGMENT] not in ("0", "1"):
+        raise ValueError("Invalid reduction preview setting.")
     if (
         base == "fragmentBoundary"
         and attrs.get(FRAGMENT_CUT, "straight") not in CUT_ROLES
@@ -393,6 +439,13 @@ def catalog_menu():
     ]
 
 
+def implant_frame(choice, side, right, up):
+    angle = radians(choice["angle"])
+    lateral = np.asarray(right) * (1 if str(side) == "left" else -1)
+    up = np.asarray(up)
+    return np.asarray([cos(angle) * lateral - sin(angle) * up, sin(angle) * lateral + cos(angle) * up])
+
+
 def outline(choice, anchor, side, right, up, scale):
     """Map a PNG frame or imported vector vertices to the radiograph at its physical size."""
     if (
@@ -404,15 +457,322 @@ def outline(choice, anchor, side, right, up, scale):
     ):
         return []
     item = ITEMS[choice["id"]]
-    angle = radians(choice["angle"])
-    lateral = np.asarray(right) * (1 if str(side) == "left" else -1)
-    up = np.asarray(up)
-    x_axis = cos(angle) * lateral - sin(angle) * up
-    y_axis = sin(angle) * lateral + cos(angle) * up
-    return [
-        np.asarray(anchor) + (x * x_axis + y * y_axis) / scale
-        for x, y in (raster_frame(item) if "image" in item else item["outline"])
-    ]
+    points = raster_frame(item) if "image" in item else item["outline"]
+    return list(anchor + np.asarray(points) @ implant_frame(choice, side, right, up) / scale)
+
+
+def read_landmarks(raw):
+    records = json.loads(raw) if raw else {}
+    if not isinstance(records, dict) or len(records) > 128:
+        raise ValueError("Invalid implant landmark records.")
+
+    def check(points, count):
+        pairs = np.asarray(points, dtype=float)
+        if pairs.shape != (count, 2) or not np.isfinite(pairs).all() or np.any(np.abs(pairs) > 2000):
+            raise ValueError("Invalid implant landmark coordinates.")
+        if count > 1 and np.linalg.norm(pairs[-1] - pairs[-2]) < 1e-6:
+            raise ValueError("Place the axis endpoints at different locations.")
+
+    for ident, entry in records.items():
+        if not isinstance(ident, str) or not ident or not isinstance(entry, dict):
+            raise ValueError("Invalid implant landmark reference.")
+        if "cup" in entry:
+            check(entry["cup"], 3)
+        if "axis" in entry:
+            check(entry["axis"], 2)
+        heads = entry.get("heads", {})
+        if not isinstance(heads, dict) or len(heads) > 32:
+            raise ValueError("Invalid implant head options.")
+        for label, point in heads.items():
+            if label != head_label(label):
+                raise ValueError("Invalid implant head label.")
+            check([point], 1)
+        selected = entry.get("selected")
+        if selected is not None and (not isinstance(selected, str) or selected != head_label(selected)):
+            raise ValueError("Invalid selected implant head option.")
+    return records
+
+
+def head_label(label):
+    label = str(label).strip()
+    if not label or len(label) > 64 or any(ord(c) < 32 for c in label):
+        raise ValueError("Enter a head option name of up to 64 characters.")
+    return label
+
+
+def save_landmarks(node, choice, mode, points, anchor, frame, scale, name=None):
+    """Store physical offsets from the implant pivot under its exact catalogue ID."""
+    data = read_landmarks(node.GetAttribute(IMPLANT_LANDMARKS))
+    controls = data.setdefault(choice["id"], {})
+    if mode == "select":
+        if name not in controls.get("heads", {}) and name not in CATALOGUE_LANDMARKS.get(choice["id"], {}).get("heads", {}):
+            raise ValueError("The selected implant head option does not exist.")
+        controls["selected"] = name
+    else:
+        offset = ((np.asarray(points, dtype=float) - anchor) @ np.linalg.pinv(frame) * scale).tolist()
+        if mode == "head":
+            name = head_label(name)
+            controls.setdefault("heads", {})[name] = offset[0]
+            controls["selected"] = name
+        else:
+            controls[mode] = offset
+    serialized = json.dumps(data, ensure_ascii=True)
+    read_landmarks(serialized)
+    node.SetAttribute(IMPLANT_LANDMARKS, serialized)
+
+
+def manual_landmark(node, choice, mode, name=None):
+    if not choice:
+        return False
+    entry = read_landmarks(node.GetAttribute(IMPLANT_LANDMARKS)).get(choice["id"], {})
+    return name in entry.get("heads", {}) if mode == "head" else mode in entry
+
+
+def clear_landmark(node, choice, mode, name=None):
+    data = read_landmarks(node.GetAttribute(IMPLANT_LANDMARKS))
+    entry = data[choice["id"]]
+    if mode == "head":
+        heads = entry["heads"]
+        heads.pop(name)
+        if not heads:
+            entry.pop("heads")
+        if entry.get("selected") == name:
+            entry.pop("selected")
+    else:
+        entry.pop(mode)
+    if not entry:
+        data.pop(choice["id"])
+    node.SetAttribute(IMPLANT_LANDMARKS, json.dumps(data) if data else None)
+
+
+def placed_landmarks(node, choice, anchor, side, axes, scale):
+    if not choice or choice["id"] not in ITEMS or not scale:
+        return {}
+    manual = read_landmarks(node.GetAttribute(IMPLANT_LANDMARKS)).get(choice["id"], {})
+    defaults = CATALOGUE_LANDMARKS.get(choice["id"], {})
+    if not defaults and not manual:
+        return {}
+    saved = {**defaults, **manual}
+    frame = implant_frame(choice, side, *axes)
+
+    def world(points):
+        return np.asarray(anchor) + np.asarray(points) @ frame / scale
+
+    result = {key: world(saved[key]) for key in ("cup", "axis") if key in saved}
+    heads = {**defaults.get("heads", {}), **manual.get("heads", {})}
+    selected = saved.get("selected")
+    if selected not in heads:
+        selected = defaults.get("selected") or next(iter(heads), None)
+    result.update(heads=list(heads), selected=selected)
+    if selected in heads:
+        result["head"] = world(heads[selected])
+    return result
+
+
+def geometry_points(kind, geometry, shift=None):
+    """Return the visible point and line pairs for each landmark construction."""
+    fields = ("cup",) if kind == "cup" else ("head", "axis")
+    for field in fields:
+        if field not in geometry:
+            continue
+        coords = np.atleast_2d(geometry[field])
+        if shift is not None:
+            coords = coords + shift
+        if field == "cup":
+            yield "cup_geometry", coords[:1]
+            yield "cup_opening", coords[1:]
+        elif field == "head":
+            yield "stem_head", coords
+        else:
+            yield "stem_axis", coords
+
+
+PLAN_GEOMETRY = {
+    "cup_geometry": ("plannedCupCentre", "cup", False),
+    "cup_opening": ("plannedCupOpening", "cup", True),
+    "stem_head": ("plannedStemHead", "stem", False),
+    "stem_axis": ("plannedStemAxis", "stem", True),
+    "reduction_vector": ("plannedReductionVector", "stem", True),
+}
+
+
+def normed(vector):
+    length = np.linalg.norm(vector)
+    return vector / length if np.isfinite(length) and length > 1e-8 else None
+
+
+def shaft_offset(point, axis):
+    if len(axis) != 2:
+        return None
+    direction = normed(axis[1] - axis[0])
+    if direction is None:
+        return None
+    delta = point - axis[0]
+    return float(np.linalg.norm(delta - direction * (delta @ direction)))
+
+
+def cpah_type(lce, neck_shaft_angle):
+    """Published AP hip types I–IX (LCE by neck–shaft angle)."""
+    if lce is None or neck_shaft_angle is None:
+        return None
+    if not (np.isfinite(lce) and np.isfinite(neck_shaft_angle) and 0 < neck_shaft_angle < 180):
+        return None
+    # Remove floating-point noise at exact boundaries without rounding inputs
+    # to the precision used for value display.
+    lce, neck_shaft_angle = round(lce, 10), round(neck_shaft_angle, 10)
+    coverage = 0 if lce < 23 else 2 if lce > 33 else 1
+    neck = 0 if neck_shaft_angle >= 140 else 2 if neck_shaft_angle < 120 else 1
+    return ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")[3 * coverage + neck]
+
+
+RECON_FIELDS = {
+    "leg_change": ("LegLengthChange", "Projected length change"),
+    "centre_lateral": ("CoronalCentreShiftLateral", "Centre shift lateral"),
+    "centre_superior": ("CoronalCentreShiftSuperior", "Centre shift superior"),
+    "native_ao": ("NativeAcetabularOffset", "Native acetabular offset"),
+    "planned_ao": ("SimulatedAcetabularOffset", "Simulated acetabular offset"),
+    "native_fo": ("NativeFemoralOffset", "Native femoral offset"),
+    "planned_fo": ("SimulatedFemoralOffset", "Simulated femoral offset"),
+    "native_go": ("NativeGlobalOffset", "Native global offset"),
+    "planned_go": ("SimulatedGlobalOffset", "Simulated global offset"),
+    "offset_change": ("GlobalOffsetChange", "Global offset change"),
+    "inclination": ("SimulatedCupInclination", "Cup inclination"),
+    "alignment": ("SimulatedStemVarusValgus", "Stem angle (+ varus)"),
+}
+RECON_ANGLES = frozenset(("inclination", "alignment"))
+CUT_HEIGHT_FIELDS = frozenset(("straight_cut_height", "stepped_cut_height"))
+CUT_HEIGHT_DETAILS = "Distance from the medial cut endpoint to the marked lesser-trochanter tip."
+
+
+def bilateral_balance(points, leftward, superior, reports):
+    if len(points) != 2 or leftward is None or superior is None or not any(reports.values()):
+        return {}
+    left, right = sorted(points, key=lambda point: float(point @ leftward), reverse=True)
+    baseline = float((right - left) @ superior)
+    changes = [reports[side].get("leg_change", 0) for side in ("left", "right")]
+    return {"native_lld": baseline, "planned_lld": baseline + changes[0] - changes[1]}
+
+
+BALANCE_FIELDS = {
+    "native_lld": ("Planning_NativeLLD_LeftMinusRight", "Native LLD (L−R)"),
+    "planned_lld": ("Planning_SimulatedLLD_LeftMinusRight", "Simulated LLD (L−R)"),
+}
+
+
+def balance_csv_values(values, scale):
+    for key, raw in values.items():
+        yield {
+            "section": "measurement", "name": BALANCE_FIELDS[key][0], "raw_value": raw,
+            "corrected_value_mm": raw * scale if scale else "", "units": "su -> mm" if scale else "su",
+            "details": "Pelvic reference projection. Positive means left longer. A side without a complete reconstruction is held fixed.",
+        }
+
+
+def reconstruction(cup, stem, native_head, native_shaft, reference, lateral, superior):
+    """Compare projected geometry before and after translating the stem head into the cup."""
+    if "cup" not in cup or "head" not in stem or lateral is None or superior is None or len(reference) != 2:
+        return {}, None
+    centre, rim_a, rim_b = cup["cup"]
+    head = stem["head"]
+    shift = centre - head
+    # Lengthening moves the femur distally relative to the fixed pelvis.
+    values = {"leg_change": float(-shift @ superior)}
+    midpoint = (reference[0] + reference[1]) / 2
+    values["planned_ao"] = abs(float((centre - midpoint) @ lateral))
+    if len(native_head) == 1:
+        baseline = native_head[0]
+        difference = centre - baseline
+        values["centre_lateral"] = float(difference @ lateral)
+        values["centre_superior"] = float(difference @ superior)
+        values["native_ao"] = abs(float((baseline - midpoint) @ lateral))
+        native_fo = shaft_offset(baseline, native_shaft)
+        if native_fo is not None:
+            values["native_fo"] = native_fo
+            values["native_go"] = values["native_ao"] + native_fo
+    rim_direction = rim_b - rim_a
+    values["inclination"] = float(np.degrees(np.arctan2(abs(rim_direction @ superior), abs(rim_direction @ lateral))))
+    if "axis" in stem:
+        stem_axis = stem["axis"]
+        planned_fo = shaft_offset(head, stem_axis)
+        if planned_fo is not None:
+            values["planned_fo"] = planned_fo
+            values["planned_go"] = values["planned_ao"] + planned_fo
+            if "native_go" in values:
+                values["offset_change"] = values["planned_go"] - values["native_go"]
+        if len(native_shaft) == 2:
+            def inclination(axis):
+                direction = axis[1] - axis[0]
+                if direction @ superior < 0:
+                    direction *= -1
+                return np.arctan2(direction @ lateral, direction @ superior)
+            angle = np.degrees(inclination(native_shaft) - inclination(stem_axis))
+            values["alignment"] = float((angle + 90) % 180 - 90)
+    return values, shift
+
+
+def planning_csv_values(values, side, scale):
+    for key, (suffix, _) in RECON_FIELDS.items():
+        if key in values:
+            raw = values[key]
+            angle = key in RECON_ANGLES
+            yield {
+                "section": "measurement",
+                "name": f"{side.title()}_Planning_{suffix}",
+                "raw_value": raw,
+                "corrected_value_mm": raw * scale if scale and not angle else "",
+                "units": "degrees" if angle else "su -> mm" if scale else "su",
+                "details": "AP reconstruction simulation. Positive motion follows the named direction.",
+            }
+
+
+def planning_summary(values, scale, balance=None):
+    if not values:
+        return "Mark the cup geometry and a stem head centre, then place the pelvic reference line."
+    lines = []
+    data = {**values, **(balance or {})}
+    for key, (_, label) in (RECON_FIELDS | BALANCE_FIELDS).items():
+        if key in data:
+            unit = "°" if key in RECON_ANGLES else " mm" if scale else " su"
+            value = data[key] * (scale if unit == " mm" else 1)
+            lines.append(f"{label} {value:.1f}{unit}")
+    return "\n".join(lines)
+
+
+def wrap_angle(angle):
+    return float((angle + 180) % 360 - 180)
+
+
+def nudge_pose(anchor, choice, key, right, up, scale, fine=False, rotate=False):
+    direction = {"Left": -right, "Right": right, "Up": up, "Down": -up}.get(key)
+    if direction is None or not scale:
+        return None
+    if rotate:
+        if key not in ("Left", "Right"):
+            return None
+        step = 1.0 if fine else 0.2
+        return anchor, {**choice, "angle": wrap_angle(choice["angle"] + (step if key == "Right" else -step))}
+    return anchor + direction * (2 if fine else .5) / scale, choice
+
+
+def align_pose(kind, node, anchor, choice, side, axes, scale, head, shaft):
+    features = placed_landmarks(node, choice, anchor, side, axes, scale)
+    if kind == "cup" and "cup" in features and len(head) == 1:
+        return anchor + head[0] - features["cup"][0], choice
+    if kind == "stem" and "axis" in features and len(shaft) == 2:
+        stem, native = features["axis"][1] - features["axis"][0], shaft[1] - shaft[0]
+        unit = normed(native)
+        if unit is None:
+            return None
+        lateral = axes[0] * (1 if side == "left" else -1)
+        up = axes[1]
+        current = rotation_from_pointer(stem, lateral, up, 0)
+        target = rotation_from_pointer(native, lateral, up, 0)
+        adjustment = (target - current + 90) % 180 - 90
+        updated = {**choice, "angle": wrap_angle(choice["angle"] + adjustment)}
+        axis_point = placed_landmarks(node, updated, anchor, side, axes, scale)["axis"][0]
+        shift = shaft[0] - axis_point
+        return anchor + shift - unit * (shift @ unit), updated
+    return None
 
 
 OVERLAY_FORMAT = "pxm-overlay-pack-1"

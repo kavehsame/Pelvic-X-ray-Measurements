@@ -1,8 +1,9 @@
 {
   "status": "passed",
   "patient_data": false,
-  "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
   "tests": [
+    "Planning defaults to off, Cup Center remains available and all 28 bundled examples decode.",
     "The first Start downloads a verified software package through JSON components. The reloaded page starts from the verified cache after the server disconnects.",
     "The network policy blocked a same-origin POST before synthetic files were selected.",
     "Resume prefers a replaced CSV over an older MRB in the same export group, and a newer MRB over an older CSV.",
@@ -30,417 +31,432 @@
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/002.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/001.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/001.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/002.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/000.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/000.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/004.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/005.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/003.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/003.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/005.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/004.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/007.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/007.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/008.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/006.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/006.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/008.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/011.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/009.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/009.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/010.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/010.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/011.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/013.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/012.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/014.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/014.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/012.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/013.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/017.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/017.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/015.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/016.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/016.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/015.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/019.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/018.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/018.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/019.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/020.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/020.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/023.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/021.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/021.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/022.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/022.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/023.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/025.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/025.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/024.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/024.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/026.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/026.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/028.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/027.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/027.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/028.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/029.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/029.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/032.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/030.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/030.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/031.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/031.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/032.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/033.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/033.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/034.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/034.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/035.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/035.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/038.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/036.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/036.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/037.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/037.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/038.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/039.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/039.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/041.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/040.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/040.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/041.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/043.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/042.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/042.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/044.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/044.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/043.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/045.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/046.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/047.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/047.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/046.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/045.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/049.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/048.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/048.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/049.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/050.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/050.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/051.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/051.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/052.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/052.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/053.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/053.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/055.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/054.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/054.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/055.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/056.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/056.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/057.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/057.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/058.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/058.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/059.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/059.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/060.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/060.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/061.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/061.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/062.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/062.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/063.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/064.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/064.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/065.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/065.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/063.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/068.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/066.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/066.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/068.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/067.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/067.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/069.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/069.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/070.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/071.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/071.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/070.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/072.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/072.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/074.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/073.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/073.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/074.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/075.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/075.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/077.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/076.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/076.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/077.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/078.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/078.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/079.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/079.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/080.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/080.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/081.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/081.json",
       200
     ],
     [
       "GET",
-      "/components/7b7596cb668cff8223669207e87be972b5743928dbce74656110a3a917220f25/082.json",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/082.json",
+      200
+    ],
+    [
+      "GET",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/083.json",
+      200
+    ],
+    [
+      "GET",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/084.json",
+      200
+    ],
+    [
+      "GET",
+      "/components/cc28337d5dad328e3b670663d3a09f42636d3307088f0d176d559552472df4af/085.json",
       200
     ],
     [
@@ -449,10 +465,10 @@
       200
     ]
   ],
-  "http_responses_in_browser": 85,
+  "http_responses_in_browser": 88,
   "network_disconnected_before_image_selection": true,
   "blocked_same_origin_post": true,
-  "component_gets": 83,
+  "component_gets": 86,
   "binary_or_archive_gets": 0,
   "warm_start_from_cache_offline": true,
   "chrome_process_environment": "OS-only PATH and no inherited Conda, Python or dynamic loader overrides",
@@ -462,5 +478,5 @@
     "max_absolute_difference": 4.988010005035903e-12
   },
   "output_test_mode": "Chrome FileSystemDirectoryHandle (origin-private test folder)",
-  "run": "chrome_run_x3m8jyts"
+  "run": "chrome_run_wio8yurl"
 }

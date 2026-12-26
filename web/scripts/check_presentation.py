@@ -169,6 +169,10 @@ def check_case_jump(browser, root):
       const field = document.querySelector("#case-number").getBoundingClientRect();
       return field.top >= count.bottom && field.width > 0;
     })()""")
+    browser.click("#top-case-next")
+    browser.wait("!busy && caseIndex===1 && $('top-count').textContent==='2 / 1000'")
+    browser.click("#top-case-prev")
+    browser.wait("!busy && caseIndex===0 && $('top-case-prev').disabled")
     browser.annotate("other_point", [(15, 59)])
     original = browser.js("snap.markups.find(mark => mark.role === 'otherPoint_1').points")
     browser.js("document.querySelector('#comments').value = 'Keep this working case'")
@@ -306,7 +310,8 @@ def check_planning(browser, root):
     browser.click("#side-left")
     browser.wait("!busy")
     browser.js("viewer.fit()")
-    assert browser.js("document.querySelector('#tool-template_stem').disabled")
+    assert browser.js("$('guide-panel').contains($('tool-template_stem')) && $('tool-template_stem').disabled")
+    assert browser.js("$('planning-pane').getBoundingClientRect().top >= $('placement-help').getBoundingClientRect().bottom")
     browser.annotate("calibration", [(10, 20), (20, 10), (30, 20)])
     browser.annotate("implant_head", [(40, 40), (50, 30), (60, 40)])
     browser.annotate("cup_center", [(35, 44), (53, 26), (71, 44)])
@@ -448,6 +453,7 @@ def main():
         try:
             with isolated_chrome(root, f"http://127.0.0.1:{host.server_port}/", args.chrome) as browser:
                 browser.wait("document.readyState==='complete' && !!document.querySelector('#start')")
+                browser.click("#enable-planning")
                 browser.click("#start")
                 browser.wait("!document.querySelector('#workspace').hidden && !!snap && !busy", seconds=60)
                 browser.files("#file-input", [source])
@@ -548,6 +554,15 @@ def main():
                 check_case_jump(browser, root)
                 check_planning(browser, root)
                 check_overlay_guide(browser, root)
+                browser.call("Emulation.setDeviceMetricsOverride", width=393, height=852,
+                             deviceScaleFactor=1, mobile=True)
+                browser.wait("innerWidth <= 600")
+                assert browser.js("!$('guide-panel').offsetWidth && !!$('sidebar').offsetWidth")
+                browser.click("#switch-pane")
+                assert browser.js("!!$('guide-panel').offsetWidth && !$('sidebar').offsetWidth")
+                browser.click("#switch-pane")
+                browser.call("Emulation.clearDeviceMetricsOverride")
+                checked.append("At phone width the controls and guide take turns below the image without overlapping.")
                 checked.append("How It Works opened a separate offline tab, left the measured case intact, and supplied the example and schema on a narrow screen.")
                 checked.append("The fragment rotated around its translated pivot using the field and the live handle. The consolidated Planning controls, implant placement and rotation, implant labels with PNG measurements on and off, moved pixels in the PNG and projected head-to-shell wear were checked on a synthetic film.")
                 checked.append("The jump field below the case count accepts Enter and Go, jumps directly to cases 500 and 1,000, rejects invalid numbers and restores unsaved work on return.")

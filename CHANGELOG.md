@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.2
+
+- Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.
+- Require the implant head centre for both post-operative offsets. Place the head guide automatically and keep it editable.
+- Make Planning optional. Add side selection, image navigation and export with advance to the top bar.
+- Show **Right** on screen left and **Left** on screen right, matching an AP radiograph. The active-side indicator moves with the selection.
+- Open AP Reconstruction beside the radiograph. Use catalogue guides when available and optionally mark replacements.
+- Align templates with native landmarks and adjust selected implants with the keyboard.
+- Compare native and simulated AP geometry and preview reduction of the retained fragment.
+- Show and export the distance from the native lesser trochanter tip to each medial cut endpoint.
+- Show the published CPAH type I–IX from the native lateral centre-edge and neck–shaft angles.
+
 ## 1.8.1
 
 - Export the side, component, family and catalogue size of every placed implant on the annotated PNG. The CSV also records the template ID.

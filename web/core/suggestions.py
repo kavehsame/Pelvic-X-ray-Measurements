@@ -152,6 +152,9 @@ class SuggestionController:
                         self.frame,
                         self.side,
                     )
+                if key in {"post_acetabular_offset", "post_femoral_offset"}:
+                    role, points = self.placement.implant_offset_guide(key, self.side)
+                    proposal[role] = points
                 prepared = []
                 for base_role, points in proposal.items():
                     role = side_role(self.side, base_role)

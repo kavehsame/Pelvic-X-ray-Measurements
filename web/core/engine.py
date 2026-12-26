@@ -22,7 +22,7 @@ from .schema import ROLE_ATTRIBUTE
 from .suggestions import SuggestionController
 from .workflow import WORKFLOWS, WORKFLOW_SECTIONS, BrowserPlacementController
 
-VERSION = "1.8.1"
+VERSION = "1.8.2"
 CUSTOM_KINDS = ("point", "line", "angle")
 CUSTOM_LOCKS = tuple(
     f"pelvic_other_{kind}_{mode}" for kind in ("line", "angle") for mode in ("parallel", "perpendicular")
@@ -111,6 +111,21 @@ class BrowserPlacement(BrowserPlacementController):
         if len(points) >= 2 and direction is not None and np.dot(points[1] - points[0], direction) < 0:
             direction = -direction
         return super()._constrain_parallel_line(role, direction)
+
+    def sync_neck_queue(self, kind, single):
+        """Keep the live guide count in step with the selected example."""
+        key = "neck_axis" if kind == "neck" else "implant_neck"
+        if self._active_node is None or self._workflow_key != key:
+            return
+        if single:
+            self._steps = self._steps[:1]
+            if self._step_index > 0:
+                self.finish()
+        elif len(self._steps) == 1:
+            step = WORKFLOWS[key].steps[1]
+            role = self.server.state.pelvic_active_side + "_" + step.base_role
+            self._remove_role(role)
+            self._steps.append((role, step))
 
     def expire_placement(self):
         if self._active_node is None:
@@ -404,6 +419,9 @@ class Session:
                 if not node.visible:
                     continue
                 role = node.GetAttribute(ROLE_ATTRIBUTE)
+                side, _, base = role.partition("_")
+                if base in ("planningStemAnchor", "fragmentTarget") and state.get(f"pelvic_reduction_shift_{side}") is not None:
+                    continue
                 if role.endswith("_fragmentBoundary") and node is not controller._active_node:
                     continue
                 model = node.classname == "vtkMRMLModelNode"
@@ -555,11 +573,13 @@ def operation(action, args):
         c.retained_bone(args.get("mode", "auto"), args.get("cut"))
     elif action == "planning_options":
         c.planning_options(args)
+    elif action == "reconstruction":
+        result["edited"] = c.reconstruction_action(args)
     elif action == "tool":
         if args["key"] == "bone_fragment":
             c.retained_bone(kind=args.get("cut"))
         else:
-            c.start(args["key"])
+            c.start(args["key"], args.get("head_label", "Standard"))
     elif action == "place":
         result["edited"] = c.place(float(args["x"]), float(args["y"]))
     elif action in {"move", "preview_move"}:
@@ -603,6 +623,8 @@ def operation(action, args):
             raise ValueError("Unrecognised neck-axis setting.")
         state[f"pelvic_{kind}_{option}"] = bool(args["checked"])
         c.store_axis_options()
+        if option == "use_single_guide":
+            c.sync_neck_queue(kind, bool(args["checked"]))
         c.update_derived()
     elif action == "custom":
         kind = args["kind"]

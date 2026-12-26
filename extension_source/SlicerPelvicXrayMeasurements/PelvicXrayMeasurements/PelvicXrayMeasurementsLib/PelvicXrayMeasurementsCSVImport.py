@@ -14,6 +14,8 @@ from PelvicXrayMeasurementsPlanning import (
     FRAGMENT_ANGLE,
     FRAGMENT_CUT,
     TEMPLATE_ATTRIBUTE,
+    IMPLANT_LANDMARKS,
+    REDUCE_FRAGMENT,
     VIEW_AXES,
     transformed_attributes,
     validate_attributes,
@@ -112,6 +114,8 @@ def apply_csv(logic, prepared, volume):
             node.RemoveAllControlPoints()
             for attr in (
                 TEMPLATE_ATTRIBUTE,
+                IMPLANT_LANDMARKS,
+                REDUCE_FRAGMENT,
                 VIEW_AXES,
                 FRAGMENT_ANGLE,
                 FRAGMENT_CUT,

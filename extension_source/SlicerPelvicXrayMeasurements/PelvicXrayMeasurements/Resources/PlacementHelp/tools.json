@@ -1,0 +1,140 @@
+{
+  "calibration": {
+    "slicer": "calibration",
+    "clips": {
+      "default": "calibration_ball"
+    }
+  },
+  "reference": {
+    "slicer": "referenceLine",
+    "clips": {
+      "default": "reference_line"
+    }
+  },
+  "femur_head": {
+    "slicer": "femurHead",
+    "clips": {
+      "default": "femur_head"
+    }
+  },
+  "shaft_axis": {
+    "slicer": "shaftAxis",
+    "clips": {
+      "default": "shaft_axis"
+    }
+  },
+  "neck_axis": {
+    "slicer": "neckAxis",
+    "clips": {
+      "single_locked": "neck_single",
+      "single_free": "neck_single_free",
+      "two_locked": "neck_locked",
+      "two_free": "neck_free"
+    }
+  },
+  "tonnis": {
+    "slicer": "tonnisAngle",
+    "clips": {
+      "default": "tonnis"
+    }
+  },
+  "sharp": {
+    "slicer": "sharpAngle",
+    "clips": {
+      "default": "sharp"
+    }
+  },
+  "lce": {
+    "slicer": "lceAngle",
+    "clips": {
+      "default": "lce"
+    }
+  },
+  "acetabular_offset": {
+    "slicer": "acetabularOffset",
+    "clips": {
+      "default": "acetabular_offset"
+    }
+  },
+  "femoral_offset": {
+    "slicer": "femoralOffset",
+    "clips": {
+      "default": "femoral_offset"
+    }
+  },
+  "extrusion": {
+    "slicer": "extrusionIndex",
+    "clips": {
+      "default": "extrusion"
+    }
+  },
+  "morphology": {
+    "slicer": "femurShaftMorphology",
+    "clips": {
+      "default": "morphology"
+    }
+  },
+  "lld": {
+    "slicer": "lld",
+    "clips": {
+      "default": "leg_length"
+    }
+  },
+  "implant_head": {
+    "slicer": "implantHead",
+    "clips": {
+      "default": "implant_head"
+    }
+  },
+  "cup_center": {
+    "slicer": "cup_center",
+    "clips": {
+      "default": "cup_center"
+    }
+  },
+  "inclination": {
+    "slicer": "inclinationAngle",
+    "clips": {
+      "default": "inclination"
+    }
+  },
+  "cup_opening": {
+    "slicer": "cupOpeningEllipseFit",
+    "clips": {
+      "default": "ellipse"
+    }
+  },
+  "implant_neck": {
+    "slicer": "implantNeckAxis",
+    "clips": {
+      "single_locked": "implant_neck_single_locked",
+      "single_free": "implant_neck_single",
+      "two_locked": "implant_neck_locked",
+      "two_free": "implant_neck_free"
+    }
+  },
+  "post_shaft_axis": {
+    "slicer": "postShaftAxis",
+    "clips": {
+      "default": "shaft_axis_tha"
+    }
+  },
+  "stem_alignment": {
+    "slicer": "implantAlignment",
+    "clips": {
+      "default": "stem_alignment"
+    }
+  },
+  "post_acetabular_offset": {
+    "slicer": "postOpAcetabularOffset",
+    "clips": {
+      "default": "acetabular_offset_tha"
+    }
+  },
+  "post_femoral_offset": {
+    "slicer": "postOpFemoralOffset",
+    "clips": {
+      "default": "femoral_offset_tha"
+    }
+  }
+}

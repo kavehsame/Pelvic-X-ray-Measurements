@@ -80,6 +80,22 @@ class LandmarkReuseMixin(DesktopInteractionRules):
             }
         return results
 
+    def implant_offset_guide(self, key, side):
+        """Create editable endpoints only when the required landmarks are available."""
+        centre = self._first_side_point("implantHeadCenter", side)
+        if key == "post_acetabular_offset":
+            role = "postOpAcetabularOffsetLineB"
+            direction = self._reference_superior_direction()
+        elif key == "post_femoral_offset":
+            role = "postOpFemoralOffsetLine"
+            shaft = self.points_for_role(side_role(side, "shaftAxis"))
+            direction = shaft[1] - shaft[0] if len(shaft) == 2 else None
+        else:
+            raise ValueError("Unknown implant offset")
+        if centre is None or direction is None:
+            raise ValueError("Fit the implant head and define the reference line or shaft axis first.")
+        return role, self._line_points_through(centre, direction)
+
     def seed_shared_landmarks(self, key, side):
         """Reuse landmarks on shared turns; manual turns never call this adapter."""
         if key in ("tonnis", "sharp"):

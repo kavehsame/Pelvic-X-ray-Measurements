@@ -30,7 +30,10 @@ from PelvicXrayMeasurementsConstants import (
 )
 from PelvicXrayMeasurementsGeometry import sanitize_filename
 from PelvicXrayMeasurementsNodeSpecs import EXPORT_FIELDS
-from PelvicXrayMeasurementsPlanning import COMPONENTS, FRAGMENT_ANGLE, FRAGMENT_CUT, LENGTH_FIELDS, TEMPLATE_ATTRIBUTE, VIEW_AXES, TOOLS
+from PelvicXrayMeasurementsPlanning import (
+    COMPONENTS, CUT_HEIGHT_DETAILS, CUT_HEIGHT_FIELDS, LANDMARK_TOOLS, LENGTH_FIELDS, PLAN_ATTRIBUTES, TOOLS,
+    planning_csv_values, balance_csv_values,
+)
 
 CSV_EXPORT_ENCODING = "utf-8-sig"
 CURVE_POINTS_TXT_EXPORT_ENCODING = "utf-8"
@@ -553,12 +556,14 @@ class CaseExportMixin:
                 if implant:
                     rows.extend(self._row(section="metadata", name=name, details=value)
                                 for name, value in implant["metadata"].items())
-            for spec in TOOLS.values():
+            for key, spec in TOOLS.items():
+                if key in LANDMARK_TOOLS:
+                    continue
                 role = self.side_role(spec[1], side)
                 node = self.get_node(role)
                 if node is None or not node.GetNumberOfDefinedControlPoints():
                     continue
-                attrs = {k: node.GetAttribute(k) for k in (TEMPLATE_ATTRIBUTE, FRAGMENT_CUT, FRAGMENT_ANGLE, VIEW_AXES) if node.GetAttribute(k)}
+                attrs = {k: node.GetAttribute(k) for k in PLAN_ATTRIBUTES if node.GetAttribute(k)}
                 if attrs:
                     rows.append(self._row(section="metadata", name=role + "_attributes", details=json.dumps(attrs, sort_keys=True)))
         neck_axis_options = self.neck_axis_export_options()
@@ -887,6 +892,7 @@ class CaseExportMixin:
         side_label: str,
         side_results: Any,
         length_units: str,
+        planning_scale: float | None = None,
     ) -> list[Any]:
         """Build all side-specific measurement rows in their export order."""
 
@@ -898,6 +904,12 @@ class CaseExportMixin:
         for key, name, _title in LENGTH_FIELDS:
             result = side_results.get(key, {})
             if result.get("defined"):
+                if key in CUT_HEIGHT_FIELDS:
+                    raw = result["rawValue"]
+                    rows.append(self._row(section="measurement", name=f"{side_label}_{name}", raw_value=raw,
+                                          corrected_value_mm=raw * planning_scale if planning_scale else "",
+                                          units="su -> mm" if planning_scale else "su", details=CUT_HEIGHT_DETAILS))
+                    continue
                 rows.append(self._row(section="measurement", name=f"{side_label}_{name}", raw_value=result["rawValue"],
                                       corrected_value_mm=result["correctedValue"], units=length_units,
                                       details="Projected head-to-shell centre distance on this film (inlay wear estimate)." if key == "inlay_wear" else ""))
@@ -974,8 +986,13 @@ class CaseExportMixin:
                     side_label,
                     results["sides"][side_key],
                     length_units,
+                    results.get("reconstruction_scale"),
                 )
             )
+            rows.extend(self._row(**row) for row in planning_csv_values(
+                results["sides"][side_key].get("reconstruction", {}), side_key, results.get("reconstruction_scale")))
+        rows.extend(self._row(**row) for row in balance_csv_values(
+            results.get("reconstruction_balance", {}), results.get("reconstruction_scale")))
         rows.extend(self._other_line_measurement_rows(results, length_units))
         rows.extend(self._other_angle_measurement_rows(results))
         rows.append(
@@ -1036,7 +1053,7 @@ class CaseExportMixin:
                         "femurHeadCenter",
                         "implantHeadPoints",
                         "implantHeadCenter",
-                        *(spec[1] for spec in TOOLS.values()),
+                        *(spec[1] for key, spec in TOOLS.items() if key not in LANDMARK_TOOLS),
                         "cupShellCenter",
                         "inlayWearLine",
                         "cupOpeningEllipsePoints",

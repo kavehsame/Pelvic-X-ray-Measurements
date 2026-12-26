@@ -146,6 +146,34 @@ def main():
     replay = Path(PelvicXrayMeasurements.__file__).resolve().parents[1] / "Testing/Python/end_to_end_replay"
     sys.path.insert(0, str(replay))
     from planning_workflow_checks import check_planning
+    assert not widget.enable_planning.checked and widget.planning_scroll.isHidden()
+    assert "Never rely" in widget.planning_warning.text
+    assert len({name for clips in widget._guide_map.values() for name in clips.values()}) == 28
+    widget.quick_sides[0].click()
+    events()
+    assert widget.current_side_key() == "left"
+    assert not widget.postop_acetabular_offset_button.enabled and not widget.postop_femoral_offset_button.enabled
+    widget.implant_head_center_button.click()
+    points("left_implantHeadPoints", [(-100, 0, 0), (-80, 20, 0), (-60, 0, 0)])
+    assert widget.postop_acetabular_offset_button.enabled and widget.postop_femoral_offset_button.enabled
+    widget.postop_acetabular_offset_button.click()
+    queued("left_postOpAcetabularOffsetLineA")
+    assert widget._guide_clip == "acetabular_offset_tha"
+    points("left_postOpAcetabularOffsetLineA", [(-60, -80, 0), (-60, 100, 0)])
+    widget.postop_femoral_offset_button.click()
+    events()
+    assert widget._guide_clip == "femoral_offset_tha" and widget._guide_movie.isValid()
+    assert not widget.active_placement_queue
+    for role in ("left_postOpAcetabularOffsetLineB", "left_postOpFemoralOffsetLine"):
+        node = widget.logic.get_node(role)
+        assert not node.GetLocked() and not node.GetNthControlPointLocked(0)
+        a, b = widget.logic._defined_points(node)
+        assert max(abs((a + b) * 0.5 - [-80, 0, 0])) < 1e-5
+    widget.quick_sides[1].click()
+    assert not widget.postop_acetabular_offset_button.enabled and widget._guide_movie is None
+    widget.logic.reset_roles(["left_postOpAcetabularOffsetLineA", "left_postOpAcetabularOffsetLineB",
+                              "left_postOpFemoralOffsetLine", "left_implantHeadPoints"], volume)
+    print("PASS: optional Planning, animated guides, active-side checks and editable implant offsets", flush=True)
     check_planning(widget, volume, points, events)
     widget.cleanup()
     print("SLICER_WORKFLOW_CHECKS_PASSED", flush=True)

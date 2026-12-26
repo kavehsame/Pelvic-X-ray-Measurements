@@ -305,6 +305,7 @@ def main():
                 assert b.js(
                     "document.querySelector('#export-browser-note').textContent.includes('Chrome or Edge')"
                 )
+                assert b.js("!$('enable-planning').checked && $('planning-warning').innerText.includes('Never rely')")
                 b.screenshot(run_dir / "start.png")
                 assert [
                     route for _, route, status in TestHost.requests if status == 200
@@ -316,6 +317,11 @@ def main():
                     55,
                 )
                 b.wait("!!snap && !busy && config.version === APP_CONFIG.version")
+                assert b.js("!$('tool-template_cup') && !$('open-reconstruction') && $('planning-pane').hidden && !!$('tool-cup_center')")
+                assert b.js("""placementURLs.size===28 && Promise.all(Array.from(placementURLs.values(), async url=>{
+                    const img = new Image(); img.src=url; await img.decode(); return img.naturalWidth>0;
+                })).then(ok=>ok.every(Boolean))""")
+                checked("Planning defaults to off, Cup Center remains available and all 28 bundled examples decode.")
                 assert b.js(
                     "isSecureContext && typeof window.showDirectoryPicker === 'function'"
                 )
@@ -678,8 +684,10 @@ def main():
                     "!busy && snap.markups.some(m=>m.role==='left_neckAxis')",
                     "native neck suggestion",
                 )
-                b.click("#side-right")
+                b.click("#top-side-right")
                 b.wait("!busy && snap.state.pelvic_active_side==='right'")
+                assert b.js("$('side-right').getAttribute('aria-pressed')==='true' && $('example').hidden")
+                assert b.js("$('tool-post_acetabular_offset').disabled && $('tool-post_femoral_offset').disabled")
                 b.annotate("reference", [(443, 322), (826, 322)])
                 b.annotate("implant_head", [(300, 260), (355, 205), (410, 260)])
                 b.click("#auto-place")

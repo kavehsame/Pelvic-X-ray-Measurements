@@ -44,6 +44,10 @@ class MeasurementKey(StringEnum):
     CUP_CENTER = "cup_center"
     TEMPLATE_CUP = "template_cup"
     TEMPLATE_STEM = "template_stem"
+    CUT_HEIGHT_LANDMARK = "cut_height_landmark"
+    PLAN_CUP_LANDMARKS = "plan_cup_landmarks"
+    PLAN_STEM_AXIS = "plan_stem_axis"
+    PLAN_STEM_HEAD = "plan_stem_head"
     CALIBRATION = "calibration"
     REFERENCE_LINE = "referenceLine"
     LLD = "lld"
@@ -92,7 +96,7 @@ LIB_DIR = os.path.dirname(__file__)
 MODULE_DIR = os.path.dirname(LIB_DIR)
 
 MODULE_NAME = "PelvicXrayMeasurements"
-MODULE_VERSION = "V1.8.1"
+MODULE_VERSION = "V1.8.2"
 ROLE_ATTRIBUTE = f"{MODULE_NAME}.Role"
 ACTIVE_SIDE_BADGE_ROLE = "activeSideBadge"
 CALIBRATION_BALL_DIAMETER_MM = 25.0

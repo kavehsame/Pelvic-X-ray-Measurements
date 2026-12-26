@@ -183,6 +183,10 @@ def main():
                  "left_postOpAcetabularOffsetLineB", "left_postOpFemoralOffsetLine"):
         assert_line_span(role, 20)
 
+    for role in ("left_postOpAcetabularOffsetLineB", "left_postOpFemoralOffsetLine"):
+        pts = widget.logic._defined_points(widget.logic.get_node(role))
+        np.testing.assert_allclose(np.mean(pts, axis=0), [-100, 0, 0], atol=1e-5)
+
     widget.side_selector.setCurrentIndex(1)
     set_points("referenceLine", [[60, -20, 0], [140, -20, 0]])
     set_points("right_femurHeadPoints", [[80, 0, 0], [100, 20, 0], [120, 0, 0]])

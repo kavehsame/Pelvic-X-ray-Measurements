@@ -6,6 +6,16 @@ alongside this document. User workflows are in the [web manual](web-manual.md)
 and the Slicer extension's `documentation.md`. Testing methods and limitations
 are in [testing](testing.md).
 
+## Version 1.8.2 workspace
+
+Keep the tool map and looping GIFs in the module's `Resources/PlacementHelp`. Both editions use `tools.json`. Include each file in the module CMake resources. The web builder packages the same bytes in the verified Start download. The browser creates blob URLs before handing the runtime to the worker. Never load help over the network after Start. A tool without a recording keeps written instructions. Check all four combinations for each neck tool, both shaft buttons, a tool without a clip, and a side or case change.
+
+The toolbar shows Right before Left in both editions. The same order applies to the web sidebar. Keep the Slicer selector indices unchanged at 0 for Left and 1 for Right.
+
+Planning starts off. Keep the experimental warning visible immediately below each checkbox. Web controls are constructed only for an opted-in session. Slicer uses `PelvicXrayMeasurementsWorkspace.py` for the right dock and top toolbar, showing them on module entry and hiding them on exit. Cup Center and wear remain post-operative. The option controls the interface and never removes stored annotations.
+
+Post-operative offsets require the active implant head and either the reference line or shaft axis. Seed the head guide at activation only. Never recalculate its midpoint on display refresh or import. The source roles remain editable. Test both sides, a tilted reference, shaft alignment, dragged endpoints and a CSV round trip. Smart placement uses the same geometry for new guides and keeps existing control points.
+
 ## Planning and implant overlays
 
 Maintain the shared [implant overlay guide](implant-overlays.html) in `docs/implant-overlays.html`. Its downloadable sample and schema come from the adjacent JSON files. Run `python -B scripts/sync_metadata.py` after editing them or the guide, then run it with `--check`. The web build embeds the self-contained HTML for offline use and ships a separate readable copy. The Slicer package installs the same bytes in the module's Resources directory and opens them with the system browser. Keep the PDF conversion method, source attribution and sheet-scale checks aligned with the catalogue when it changes.
@@ -20,7 +30,7 @@ Each bundled raster record links to its source sheet through `scaleSheet`. The c
 
 ## Product and current scope
 
-Version 1.8.1 reports only implants with a placed pivot. Both editions use `node_template_choice` and `implant_report` in their matching planning modules. Each anchor keeps its catalogue ID, angle, family and size. For raster templates, preserve the saved rotation frame. Keep the ordinary CSV columns and the existing coordinate and attribute rows. The additional named metadata rows use `{Left|Right}_Planning_{Cup|Stem}_{Component|Family|Size|ID}`. The PNG prints one implant per line even with numeric results off. The resection tools still calculate and export the cut geometry and lengths. Keep those lengths out of the panel and PNG.
+Since 1.8.1, PXM reports only implants with a placed pivot. Both editions use `node_template_choice` and `implant_report` in their matching planning modules. Each anchor keeps its catalogue ID, angle, family and size. For raster templates, preserve the saved rotation frame. Keep the ordinary CSV columns and the existing coordinate and attribute rows. The additional named metadata rows use `{Left|Right}_Planning_{Cup|Stem}_{Component|Family|Size|ID}`. The PNG prints one implant per line even with numeric results off. The resection tools still calculate and export the cut geometry and lengths. Keep those lengths out of the panel and PNG.
 
 The maintained editions are a 3D Slicer scripted extension and a static website
 whose measurement workspace runs entirely in the visitor's browser. Their common

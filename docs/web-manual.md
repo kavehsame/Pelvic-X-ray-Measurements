@@ -8,6 +8,14 @@ medical software. Completed clinical validation is not claimed.
 
 ## Version history
 
+**1.8.2**
+
+- Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.
+- Require the implant head centre for both post-operative offsets. Place the head guide automatically and keep it editable.
+- Make Planning optional. Add side selection, image navigation and export with advance to the top bar.
+- Show **Right** on screen left and **Left** on screen right, matching an AP radiograph. The active-side indicator moves with the selection.
+- Add AP reconstruction, cut height and the CPAH type based on the lateral centre-edge and neck-shaft angles.
+
 **1.8.1**
 
 - The PNG and CSV identify each placed cup and stem by side, implant family and size.
@@ -61,11 +69,17 @@ medical software. Completed clinical validation is not claimed.
 
 ## Start
 
-Open the site in a desktop browser and select **Start**. The browser downloads the software package once and can reuse it when the same build opens again. The browser stores this package under the site's data. It contains the software, models and processed implant overlays. Radiographs and annotations stay in the workspace until export or until the scene closes. Exporting to folders works best in Chrome or Edge. Once the workspace is ready, it blocks network connections and can finish the session offline.
+Open the site in a desktop browser. Leave **Enable Planning** unchecked for measurements alone. To see the experimental controls, tick it before selecting **Start**. Planning is experimental. Never rely on it for surgical planning or clinical decisions. The browser downloads the software package once and can reuse it when the same build opens again. The browser stores this package under the site's data. It contains the software, placement examples, models and processed implant overlays. Radiographs and annotations stay in the workspace until export or until the scene closes. Exporting to folders works best in Chrome or Edge. Once the workspace is ready, it blocks network connections and can finish the session offline.
 
 The app reads only the files you select. It does not send images, annotations, file names or exports to the host. The host receives the initial requests for the web page and its software. To start a new session after closing the tab, open the site again.
 
 Some restricted networks, including hospital networks, may prevent the app from starting. If preparation fails, open **Download details for IT support** beneath the error. It shows the failed component and response status when available. Your IT team may need to approve access.
+
+## Workspace
+
+The **Placement guide** on the right gives the next step. Where a recording is available, a short example repeats until you change tools. Use **Pause** to stop the animation and **Play** to watch it again. The neck examples follow **Use single guide** and **Lock to center**. For other tools, the written instructions describe the next point or line. The examples show one case. Always check the landmarks and side on your own image.
+
+The top bar repeats the side selector, previous and next image buttons and **Export All / Load Next Image**. The badge is blue for the patient's left and orange for the right. On a standard AP view the patient's left appears on your right. Check the image markers before placing points. In the web viewer, the badge follows rotation and mirroring. On narrow screens, use the button below the image to switch between the tools and the guide.
 
 ## Open a case
 
@@ -106,17 +120,21 @@ When the output folder contains exports for the case, the app opens the most rec
 | Acetabular Index (Tönnis) | Draw from the medial sourcil to its lateral edge. The app adds the pelvic reference arm. |
 | Sharp Angle | Draw from the teardrop to the lateral acetabular point. The app adds the pelvic reference arm. |
 | LCE Angle | Fit the native head and place the lateral sourcil point. The angle uses the superior perpendicular to the pelvic reference. |
-| Acetabular Offset | Place two guides at the pelvic landmark and at head-centre level. |
-| Femoral Offset | Place the guide at head-centre level after drawing the shaft axis. The app also reports Global Offset when both component offsets are available. |
+| Acetabular Offset | Draw any missing guides at the pelvic landmark and head centre. Drag the endpoints to adjust either guide. |
+| Femoral Offset | After fitting the native head and drawing the shaft axis, select **Femoral Offset**. The first guide appears through the head centre. Drag to adjust or draw it manually if the centre is unavailable. The app also reports Global Offset when both component offsets are available. |
 | Femoral Head Extrusion Index | Place three guides at the medial head tangent, lateral sourcil and lateral head tangent. |
 | Femur Shaft Morphology | Complete calibration and the shaft axis, then place two lesser-trochanter landmarks. Adjust the ten cortex controls on the displayed guides. |
 | Leg Length Discrepancy | Mark the corresponding lesser trochanter on each side. The app compares their heights perpendicular to the pelvic reference. |
 
-The first placement of a tool that supports shared landmarks can reuse available points or guides. Select the tool again to place the whole measurement manually. Subsequent starts alternate between shared and manual placement on that side.
+The first placement of a pre-operative tool that supports shared landmarks can reuse available points or guides. Select the tool again to place the whole measurement manually. Subsequent starts alternate between shared and manual placement on that side.
 
 For shaft morphology, the lesser-trochanter points define the mid-level station. The **CCR** is distal inner canal width at 10 cm divided by the proximal guide-cap width at the mid-level station (**B/A**). The **CTI** is outer minus inner width divided by outer width at 10 cm. The **CFI** is inner width 2 cm proximal to the mid-level station divided by inner width at 10 cm.
 
-## 3: Planning
+## Planning
+
+**Planning is experimental. Never rely on it for surgical planning or clinical decisions.**
+
+Select **Enable Planning** before **Start** to put these controls below the placement guide. **AP Reconstruction…** opens in the same space. Select **Close** to return to the templates. To change the start option, save your work before reloading the page.
 
 Select the side you want to work on. Use a calibration ball at hip level when available. PXM uses the horizontal and vertical pixel spacing recorded in the image. A fitted ball corrects the scale for magnification and immediately resizes placed implants around their pivots. Detector spacing alone or an ordinary PNG requires a ball. Each side can hold one straight cut, one stepped cut, one movable fragment, one cup template and one stem template.
 
@@ -138,6 +156,19 @@ The PNG labels each placed cup or stem with its side, family and catalogue size.
 
 Reopen a CSV or MRB to continue the plan. For a session-only implant, import the same pack to draw it again. If a 1.8.0 file names a custom template whose pack is missing, PXM preserves its ID and reports the size as unavailable until the pack is restored.
 
+### Compare an AP reconstruction
+
+1. Calibrate the image, draw the pelvic reference at the teardrops, then fit the native head and shaft axis. Place both leg-length landmarks to compare native and simulated leg-length difference.
+2. Place a cup and stem, then open **AP Reconstruction…** in Planning. PXM fills in the cup centre and opening when it can locate the opening guide on the source drawing. It reads the stem head options from the template records and estimates the distal stem axis from the lower-body outline when it can identify both walls. Check these guides on the image. Head option numbers follow the order in the template record.
+3. Open **Set or replace implant landmarks** if a guide is missing or needs adjustment. For the cup, mark the centre and both ends of the opening. For the stem axis, mark two points along the body. Enter a name to add a head option or to replace the coordinates of an existing option with that name. An applied button is highlighted. Click it again to clear the manual placement and restore the catalogue guide when available.
+4. Use **Cup to native head** or **Stem to native shaft** for initial alignment. Select an implant in the image and use the arrow keys to move it by 0.5 mm, or hold Shift for 2 mm. Alt (Option on macOS) with Left or Right rotates it by 0.2°. Add Shift for 1°.
+5. Use the main summary for projected length change, change in global offset and simulated leg-length difference. Open **More measurements** for the detailed comparison. Positive length change indicates lengthening. Leg-length difference is left minus right and holds any side without a complete plan fixed. Acetabular offset is measured from the midpoint of the pelvic reference. Femoral offset is the shortest distance from the head centre to the axis.
+6. Select **Preview reduction of retained fragment** after creating the retained fragment. The simulation translates the stem and fragment until the selected head reaches the cup centre. Turning the preview off restores the manual pose. The native radiograph and its measurement points stay in place.
+
+Mark **Lesser Trochanter Tip for Cut Height** on the native film. Results and CSV show its distance to the medial endpoint of each completed cut. Separate rows report straight and stepped cuts. Moving or rotating the retained fragment leaves the original tip, cut points and measured height fixed.
+
+**CPAH type** appears in Results when both the native lateral centre-edge angle (LCE) and the neck–shaft angle are available. LCE below 23° indicates undercoverage, 23–33° normal coverage, and above 33° overcoverage. Within each group the types are ordered by valgus (at least 140°), normal (120° to less than 140°), then varus (less than 120°). Those three groups give types I–III, IV–VI and VII–IX, respectively. [Published CPAH classification](https://pubmed.ncbi.nlm.nih.gov/41297778/)
+
 ### Implant references
 
 1. OsiriX Team and volz.io. *Hip Arthroplasty Templating Plugin* [software for OsiriX]. Version 3.6.5. OsiriX Foundation. [Plugin record](https://www.osirixfoundation.com/medacta/).
@@ -147,7 +178,7 @@ Reopen a CSV or MRB to continue the plan. For a session-only implant, import the
 
 [Licence terms](implant-overlays.html#sources) · [Publisher's terms](https://www.osirixfoundation.com/medacta/)
 
-## 4: Post-operative measurements
+## 3: Post-operative measurements
 
 | Tool | Placement and result |
 | --- | --- |
@@ -158,7 +189,10 @@ Reopen a CSV or MRB to continue the plan. For a session-only implant, import the
 | Implant Neck Axis | Place one or two transverse implant-neck guides. **Lock to center** requires the fitted implant head. |
 | Femoral Shaft Axis | Place proximal and distal guides as in the pre-operative section. Both sections use the same shaft axis. |
 | Stem Alignment | Place two stem guides. The result compares the derived stem and femoral shaft axes. |
-| Acetabular Offset and Femoral Offset | Place the post-operative guides using the implant-head level. Global offset is available when both offsets are defined. |
+| Acetabular Offset | Fit **Implant Head Center** on the active side and draw the **Reference Line**. Select **Acetabular Offset**. One guide appears through the implant head centre. Draw the other at the pelvic landmark. Both stay perpendicular to the reference line. Drag the endpoints to adjust. |
+| Femoral Offset | Fit **Implant Head Center** on the active side and define the **Femoral Shaft Axis**. Select **Femoral Offset**. An editable guide appears through the implant head centre, parallel to the shaft axis. The result appears immediately. |
+
+Selecting either post-operative offset again starts it afresh from the current implant head centre. Drag the existing guide to adjust it without restarting. Reopening saved coordinates preserves your edits. Global offset appears once both offsets are available.
 
 ### Inlay wear estimate
 
@@ -172,7 +206,7 @@ Place a valid calibration ball, teardrop reference line and exactly one fitted h
 
 The app checks the anchor geometry and reports features it could not place. The shaft guides use an image-based correction. Morphology proposals use the derived shaft axis to keep inferred medial and lateral points on their respective sides. Every proposed point remains editable. Check the placement on the image before saving it.
 
-## 5: Points, lines and angles
+## 4: Points, lines and angles
 
 - **Point** places a numbered marker and reports its coordinates.
 - **Line** takes two points and reports length.
@@ -180,7 +214,7 @@ The app checks the anchor geometry and reports features it could not place. The 
 - For lines and angles, set **Lock ∥ Ref** or **Lock ⟂ Ref** before placement if needed. The line or first angle arm follows the reference. Define the reference first.
 - Increasing a count starts another measurement. Decreasing it removes the last measurement in that group.
 
-## 6: Contours
+## 5: Contours
 
 The contour tools trace the iliopectineal line, ilioischial line, Shenton line, acetabular roof (sourcil), anterior acetabular wall, posterior acetabular wall, linea terminalis and femoral shaft. The anterior wall is yellow and the posterior wall is pink. Click along the structure. Nearby strong image edges can attract a control point. Drag a point after placement to refine the trace.
 
