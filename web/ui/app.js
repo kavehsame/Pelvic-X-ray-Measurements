@@ -829,7 +829,7 @@ async function findSaved(entry) {
     for await (const [name, handle] of directory.entries()) {
       if (handle.kind === "file" && matching(name)) {
         const file = await handle.getFile();
-        saves.push({file, base: name.replace(/\.(mrb|csv)$/i, "")});
+        saves.push({file, handle, base: name.replace(/\.(mrb|csv)$/i, "")});
       }
     }
   }
@@ -839,9 +839,9 @@ async function findSaved(entry) {
   // A CSV-only Replace can update an existing group without replacing its MRB.
   // Respect modification time within the group as well as between versions.
   const group = saves.filter((value) => value.base === latest.base);
-  const scene = group.find((value) => /\.mrb$/i.test(value.file.name))?.file;
+  const scene = group.find((value) => /\.mrb$/i.test(value.file.name));
   const csv = group.find((value) => /\.csv$/i.test(value.file.name))?.file;
-  return {scene: scene && (!csv || scene.lastModified >= csv.lastModified) ? scene : undefined, csv};
+  return {scene: scene && (!csv || scene.file.lastModified >= csv.lastModified) ? scene : undefined, csv};
 }
 
 async function notes() {
@@ -862,7 +862,7 @@ async function loadCase(index, {keepCurrent = true, reload = false} = {}) {
   const entry = entries[index];
   const cached = !reload && working.get(index);
   const saved = cached ? null : await findSaved(entry);
-  let source = cached?.source || saved?.scene || entry.file;
+  let source = cached?.source || saved?.scene || entry;
   async function open(selected, csv) {
     let related = null;
     if (/\.(nhdr|mhd)$/i.test(selected.name)) {
@@ -883,11 +883,14 @@ async function loadCase(index, {keepCurrent = true, reload = false} = {}) {
   }
   setMessage("Reading the radiograph on this device…");
   try {
-    await open(source, saved?.scene ? null : saved?.csv);
+    // A replacement invalidates the old File. Reopen that exact scene once,
+    // keeping the working annotations and the selected version together.
+    if (!source.file) source = {handle: source.handle, file: await source.handle.getFile()};
+    await open(source.file, saved?.scene ? null : saved?.csv);
   } catch (error) {
     if (!saved?.scene || !saved.csv) throw error;
-    source = entry.file;
-    await open(source, saved.csv);
+    source = entry;
+    await open(source.file, saved.csv);
     setMessage("The saved scene could not open. Its CSV coordinates and comments were restored on the original radiograph.");
   }
   caseIndex = index;
@@ -1126,6 +1129,14 @@ async function writeGroup(directory, base, files, group) {
         catch (error) { if (error.name !== "NotFoundError") throw error; }
       }
       const handle = previous || await directory.getFileHandle(name, {create: true});
+      if (ext === "mrb" && previous && activeSource?.handle && await handle.isSameEntry(activeSource.handle)) {
+        // Invalidate before writing, since a rollback can also replace the file.
+        // MRBs store oriented pixels. If the view changed, use the pre-write
+        // pixels with the working transform so it is applied exactly once.
+        activeSource = snap.image.turns || snap.image.mirrored
+          ? {file: new File([backup], name)}
+          : {handle};
+      }
       changes.push({name, handle, backup});
       await writeFile(handle, blob);
     }

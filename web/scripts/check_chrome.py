@@ -274,6 +274,56 @@ def collect_folder(browser, folder, target):
     return set(files)
 
 
+def check_replaced_scene(b, run_dir, first, second):
+    """Reuse the active scene after overwriting it, without closing the tab."""
+    def edit_note(note):
+        b.js(f"$('comments').value={json.dumps(note)};"
+             "$('comments').dispatchEvent(new Event('input',{bubbles:true}))")
+
+    def replace(selector):
+        b.click(selector)
+        b.wait("$('decision-dialog').open", "existing export")
+        assert b.js("$('decision-actions').children[1].textContent==='Replace'")
+        b.click("#decision-actions button:nth-child(2)")
+        b.wait("!busy", "replace export", 30)
+
+    def back(note):
+        b.click("#case-prev")
+        b.wait("!busy", "return to replaced scene", 30)
+        assert b.js("caseIndex===0 && snap.loaded"), b.js("$('instruction').textContent")
+        assert b.js("$('comments').value") == note
+        assert b.js("snap.markups.some(m=>m.role==='right_implantNeckAxis')")
+
+    edit_note("Replaced, α")
+    replace("#top-export")
+    assert b.js("caseIndex===1")
+    back("Replaced, α")
+    folder = run_dir / "replaced_export"
+    assert collect_folder(b, "01-synthetic", folder) == second
+    for name in first:
+        assert (folder / name).read_bytes() == (run_dir / "first_export" / name).read_bytes()
+    scene, = (folder / name for name in second - first if name.endswith(".mrb"))
+    assert read_mrb(scene.read_bytes())[1]["settings"]["comments"] == "Replaced, α"
+
+    # Replace the same scene again, then keep an unexported edit across navigation.
+    edit_note("Scene only")
+    replace('[data-export="scene"]')
+    assert b.js("$('instruction').textContent.startsWith('Saved to')")
+    edit_note("In progress")
+    b.click("#case-next")
+    b.wait("!busy && caseIndex===1")
+    back("In progress")
+    assert b.js("activeDirty")
+    b.click("#close-scene")
+    b.wait("$('decision-dialog').open")
+    assert b.js("$('decision-title').textContent==='Discard unsaved changes?'")
+    b.click("#decision-actions button:last-child")
+    b.wait("!snap.loaded && !busy")
+    b.click("#case-next")
+    b.wait("!busy && snap.loaded && caseIndex===0")
+    assert b.js("$('comments').value") == "Scene only"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chrome", type=Path, default=CHROME)
@@ -770,8 +820,9 @@ def main():
                     == "Round trip, α\nsecond line"
                 )
                 assert b.js("snap.markups.some(m=>m.role==='right_implantNeckAxis')")
+                check_replaced_scene(b, run_dir, first, second)
                 checked(
-                    "Annotator validation, local MRB/CSV/PNG, versioning and automatic offline resume."
+                    "Annotator validation, MRB/CSV/PNG export, new versions, repeated Replace, navigation with unsaved edits and automatic offline resume."
                 )
 
                 b.click("#case-next")
