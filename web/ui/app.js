@@ -184,6 +184,9 @@ click("start", async () => {
   try {
     config = await checkedRuntime();
     renderControls(config);
+    for (const [key, id] of shortcutTargets) {
+      $(id).setAttribute("aria-keyshortcuts", key);
+    }
     $("quick-actions").hidden = false;
     $("planning-pane").hidden = !planningEnabled;
     $("workspace").classList.toggle("with-planning", planningEnabled);
@@ -327,8 +330,15 @@ function makeTool(section, key, label, custom = false) {
     count.setAttribute("aria-label", label + " count");
     count.addEventListener("change", () => doAction("custom", {kind, count: count.value}, {dirty: true}));
   }
-  const hide = check(group, "hide-" + key, "Hide", (hidden) => doAction("hide", {key, hidden}, {dirty: true}));
-  hide.setAttribute("aria-label", "Hide " + label);
+  const visibility = add(group, "button", "", "visibility quiet");
+  visibility.type = "button";
+  visibility.id = "hide-" + key;
+  visibility.setAttribute("aria-label", label + " visibility");
+  visibility.innerHTML = APP_CONFIG.eyes.join("");
+  visibility.addEventListener("click", () => {
+    const hidden = visibility.getAttribute("aria-pressed") === "true";
+    doAction("hide", {key, hidden}, {dirty: true});
+  });
   const options = new Map();
   if (["neck_axis", "implant_neck"].includes(key)) {
     const row = add(group, "div", "", "tool-options");
@@ -345,7 +355,7 @@ function makeTool(section, key, label, custom = false) {
       options.set(name, check(row, name, title, (checked) => doAction("lock", {kind, mode, checked}, {dirty: true}), key));
     }
   }
-  tools.set(key, {group, button: toolButton, hide, count, custom, kind, options});
+  tools.set(key, {group, button: toolButton, visibility, count, custom, kind, options});
 }
 
 async function chooseFragment(mode) {
@@ -606,7 +616,7 @@ function renderAvailability() {
     }
   }
   for (const [key, tool] of tools) {
-    const {button, hide, count, custom, kind, group, options} = tool;
+    const {button, visibility, count, custom, kind, group, options} = tool;
     const enabled = custom ? state[`pelvic_other_${kind}_enabled`] : state[`pelvic_enabled_${key}`];
     const applied = key === "plan_stem_head"
       ? state.pelvic_manual_head_options?.includes($("planning-head-label").value.trim())
@@ -616,8 +626,10 @@ function renderAvailability() {
     button.dataset.applied = String(!!applied);
     group.dataset.dependency = !enabled && !custom ? state[`pelvic_dependency_${key}`] || "" : "";
     group.tabIndex = !busy && !enabled && group.dataset.dependency ? 0 : -1;
-    hide.checked = !!state[`pelvic_hide_${key}`];
-    hide.disabled = busy || !loaded;
+    const hidden = !!state[`pelvic_hide_${key}`];
+    visibility.setAttribute("aria-pressed", String(!hidden));
+    visibility.title = (hidden ? "Show " : "Hide ") + button.textContent;
+    visibility.disabled = busy || !loaded;
     if (count) {
       count.disabled = busy || !loaded;
       count.value = state[`pelvic_other_${kind}_count`] ?? 0;
@@ -829,7 +841,7 @@ async function findSaved(entry) {
     for await (const [name, handle] of directory.entries()) {
       if (handle.kind === "file" && matching(name)) {
         const file = await handle.getFile();
-        saves.push({file, base: name.replace(/\.(mrb|csv)$/i, "")});
+        saves.push({file, handle, base: name.replace(/\.(mrb|csv)$/i, "")});
       }
     }
   }
@@ -839,9 +851,9 @@ async function findSaved(entry) {
   // A CSV-only Replace can update an existing group without replacing its MRB.
   // Respect modification time within the group as well as between versions.
   const group = saves.filter((value) => value.base === latest.base);
-  const scene = group.find((value) => /\.mrb$/i.test(value.file.name))?.file;
+  const scene = group.find((value) => /\.mrb$/i.test(value.file.name));
   const csv = group.find((value) => /\.csv$/i.test(value.file.name))?.file;
-  return {scene: scene && (!csv || scene.lastModified >= csv.lastModified) ? scene : undefined, csv};
+  return {scene: scene && (!csv || scene.file.lastModified >= csv.lastModified) ? scene : undefined, csv};
 }
 
 async function notes() {
@@ -862,7 +874,7 @@ async function loadCase(index, {keepCurrent = true, reload = false} = {}) {
   const entry = entries[index];
   const cached = !reload && working.get(index);
   const saved = cached ? null : await findSaved(entry);
-  let source = cached?.source || saved?.scene || entry.file;
+  let source = cached?.source || saved?.scene || entry;
   async function open(selected, csv) {
     let related = null;
     if (/\.(nhdr|mhd)$/i.test(selected.name)) {
@@ -883,11 +895,14 @@ async function loadCase(index, {keepCurrent = true, reload = false} = {}) {
   }
   setMessage("Reading the radiograph on this device…");
   try {
-    await open(source, saved?.scene ? null : saved?.csv);
+    // A replacement invalidates the old File. Reopen that exact scene once,
+    // keeping the working annotations and the selected version together.
+    if (!source.file) source = {handle: source.handle, file: await source.handle.getFile()};
+    await open(source.file, saved?.scene ? null : saved?.csv);
   } catch (error) {
     if (!saved?.scene || !saved.csv) throw error;
-    source = entry.file;
-    await open(source, saved.csv);
+    source = entry;
+    await open(source.file, saved.csv);
     setMessage("The saved scene could not open. Its CSV coordinates and comments were restored on the original radiograph.");
   }
   caseIndex = index;
@@ -1039,9 +1054,41 @@ $("auto-form").addEventListener("submit", (event) => {
   if (selected.length) doAction("auto_place", {selected}, {dirty: true});
   else setMessage("No features selected.");
 });
+// Both editions read the same key assignments. Click the real control so
+// prerequisites, confirmation prompts and repeated tool presses stay identical.
+const shortcutTargets = new Map();
+for (const [title, rows] of Object.entries(APP_CONFIG.shortcuts)) {
+  const section = add($("shortcut-list"), "section");
+  add(section, "h3", title);
+  for (const [key, id, action] of rows) {
+    const code = ["Left", "Right"].includes(key) ? "Arrow" + key : key;
+    shortcutTargets.set(code, id);
+    const row = add(section, "div", "", "shortcut-row");
+    add(row, "span", action);
+    const cap = add(row, "kbd", ({Left: "←", Right: "→"})[key] || key.replace("+", " + "));
+    cap.setAttribute("aria-label", key);
+  }
+}
+click("shortcuts-button", () => {
+  $("planning-keys").hidden = !(config ? planningEnabled : $("enable-planning").checked);
+  $("shortcuts").showModal();
+});
+
+function runShortcut(event) {
+  if (!snap || busy || viewer.gesture || viewer.space || event.repeat ||
+      event.ctrlKey || event.metaKey || event.altKey || !$("welcome").hidden) return;
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  const id = shortcutTargets.get((event.shiftKey ? "Shift+" : "") + key);
+  if (!id || $(id).disabled) return;
+  event.preventDefault();
+  $(id).click();
+}
+
 document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]") ||
+      event.target.isContentEditable || event.target.closest?.("input, textarea, select, [role=textbox]")) return;
   if (event.target === viewer.canvas && !event.ctrlKey && !event.metaKey && !busy && !snap?.active_role &&
-      !document.querySelector("dialog[open]") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      !viewer.gesture && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
     const role = viewer.selectedPlanRole;
     const kind = role?.endsWith("_planningCupAnchor") ? "cup" : role?.endsWith("_planningStemAnchor") ? "stem" : null;
     if (kind && snap?.rotation_handles?.[role] && (!event.altKey || ["ArrowLeft", "ArrowRight"].includes(event.key))) {
@@ -1051,7 +1098,7 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
-  if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  if (event.key !== "Escape") return runShortcut(event);
   if (viewer.gesture?.pan || viewer.panMode) {
     event.preventDefault();
     viewer.cancelGesture();
@@ -1062,6 +1109,10 @@ document.addEventListener("keydown", (event) => {
   } else if (snap?.active_role) {
     event.preventDefault();
     viewer.callbacks.finish();
+  } else if (viewer.selectedPlanRole) {
+    event.preventDefault();
+    viewer.selectedPlanRole = null;
+    viewer.draw();
   }
 });
 
@@ -1126,6 +1177,14 @@ async function writeGroup(directory, base, files, group) {
         catch (error) { if (error.name !== "NotFoundError") throw error; }
       }
       const handle = previous || await directory.getFileHandle(name, {create: true});
+      if (ext === "mrb" && previous && activeSource?.handle && await handle.isSameEntry(activeSource.handle)) {
+        // Invalidate before writing, since a rollback can also replace the file.
+        // MRBs store oriented pixels. If the view changed, use the pre-write
+        // pixels with the working transform so it is applied exactly once.
+        activeSource = snap.image.turns || snap.image.mirrored
+          ? {file: new File([backup], name)}
+          : {handle};
+      }
       changes.push({name, handle, backup});
       await writeFile(handle, blob);
     }
@@ -1255,9 +1314,13 @@ function queueHelp(target) {
     positionHelp(target);
   }, 2500);
 }
-document.addEventListener("pointerover", (event) => queueHelp(event.target.closest("[data-help]")));
+function toolHelp(event) {
+  if (event.target.closest(".visibility")) hideHelp();
+  else queueHelp(event.target.closest("[data-help]"));
+}
+document.addEventListener("pointerover", toolHelp);
 document.addEventListener("pointerout", (event) => { if (helpTarget && !helpTarget.contains(event.relatedTarget)) hideHelp(); });
-document.addEventListener("focusin", (event) => queueHelp(event.target.closest("[data-help]")));
+document.addEventListener("focusin", toolHelp);
 document.addEventListener("focusout", hideHelp);
 document.addEventListener("scroll", hideHelp, true);
 window.addEventListener("beforeunload", (event) => {

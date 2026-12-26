@@ -227,6 +227,7 @@ class PlanInteractionMixin:
                 renderer.RemoveActor2D(overlay)
             self._plan_artwork.clear()
             self._plan_view = None
+            self._sync_plan_escape()
 
     def _sync_plan_view(self):
         if not getattr(self, "_plan_view_enabled", True) or not self.logic:
@@ -323,6 +324,7 @@ class PlanInteractionMixin:
             else None
         )
         actor.SetVisibility(bool(info))
+        self._sync_plan_escape()
         if not info:
             return
         pivot, handle = info.center, info.handle

@@ -31,6 +31,7 @@
     <div class="header-actions">
       <span class="local-tag"><i></i> Local processing</span>
       <button type="button" id="manual-button" class="quiet">User Manual</button>
+      <button type="button" id="shortcuts-button" class="quiet" aria-haspopup="dialog" aria-controls="shortcuts">Shortcuts</button>
       <button type="button" id="close-scene" class="quiet" hidden disabled>Close Scene</button>
     </div>
   </header>
@@ -133,7 +134,7 @@
           <h2>Export and Save</h2>
           <label class="field"><span>Comments</span><textarea id="comments" rows="3" maxlength="12000" placeholder="Optional case notes"></textarea></label>
           <label class="check export-checkbox"><input id="export-values" type="checkbox" checked><span>Display measurement values on exported image</span></label>
-          <button class="export-button" data-export="all" type="button">Export All</button>
+          <button class="export-button" id="export-all" data-export="all" type="button">Export All</button>
           <button class="export-button" data-export="all" data-advance="true" type="button">Export All / Load Next Image</button>
           <button class="export-button" data-export="csv" type="button">Export CSV</button>
           <button class="export-button" data-export="scene" type="button">Export Scene</button>
@@ -184,6 +185,17 @@
   <dialog id="manual" class="manual-dialog">
     <header class="dialog-heading"><h2>User Manual</h2><button type="button" data-close class="quiet">Close</button></header>
     <article class="manual-content">@@MANUAL@@@@LICENCES@@</article>
+  </dialog>
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <header class="dialog-heading">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <button type="button" data-close class="quiet">Close</button>
+    </header>
+    <div class="dialog-content">
+      <div id="shortcut-list"></div>
+      <p class="hint">Shortcuts pause while you type, choose an option or use a dialog. Each key works like its button.</p>
+      <p class="hint" id="planning-keys">With an implant selected in the image, the arrows move it. Press <kbd>Esc</kbd> to release it before changing images.</p>
+    </div>
   </dialog>
   <dialog id="decision-dialog">
     <header class="dialog-heading"><h2 id="decision-title"></h2></header>

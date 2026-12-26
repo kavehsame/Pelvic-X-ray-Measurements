@@ -1636,6 +1636,10 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
 
     @staticmethod
     def visibility_key(key, side):
+        # Both rows edit the same guides and derived axis. This also maps
+        # older scenes saved with a separate post-operative visibility flag.
+        if key == "post_shaft_axis":
+            return "shaft_axis"
         return f"{key}:{side}" if key.startswith("template_") else key
 
     def set_workflow_hidden(self, workflow_key: str, hidden: bool) -> None:
@@ -1654,7 +1658,7 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         known_roles = set()
         for key, workflow in WORKFLOWS.items():
             visibility_key = "bone_fragment" if key == "fragment_pose" else key
-            if key.startswith("template_"):
+            if key.startswith("template_") or key in ("shaft_axis", "post_shaft_axis"):
                 active_key = self.visibility_key(key, self.server.state.pelvic_active_side)
                 self.server.state[f"pelvic_hide_{key}"] = active_key in self._hidden_workflows
             roles = [step.base_role for step in workflow.steps]

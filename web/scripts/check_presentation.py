@@ -423,6 +423,19 @@ def check_planning(browser, root):
         }})()""")
         turn_planning_handle(browser)
         browser.wait(f"!busy && Math.abs(snap.state.pelvic_{key}.angle+15)>60", "Direct implant rotation")
+        anchor = role.removesuffix("Outline")
+        read = f"snap.markups.find(m=>m.role==='{anchor}').points"
+        position = browser.js(read)
+        index = browser.js("caseIndex")
+        browser.js("viewer.canvas.focus()")
+        browser.press("ArrowRight")
+        browser.wait("!busy")
+        assert browser.js("caseIndex") == index and browser.js(read) != position
+        browser.press("ArrowLeft")
+        browser.wait("!busy")
+        assert math.dist(browser.js(read)[0], position[0]) < 0.0001
+        browser.finish()
+        assert browser.js("viewer.selectedPlanRole===null")
     example = Path(__file__).resolve().parents[2]/"docs/overlay-example.json"
     if browser.js("implantCatalog.length"):
         check_implant_export(browser, root)
@@ -503,7 +516,7 @@ def main():
                         browser.wait("!busy")
                 assert colors[0] != colors[1] and colors[:2] == colors[2:]
                 browser.screenshot(root / "wall_contours.png")
-                checked.append("Both wall contours follow the roof in the UI; bilateral placement, finish, distinct colours and Hide work.")
+                checked.append("Both wall contours follow the roof in the UI; bilateral placement, finish, distinct colours and the eye controls work.")
                 browser.click("#tool-shenton")
                 browser.wait("!busy && !!snap.active_role")
                 browser.point(30, 70)

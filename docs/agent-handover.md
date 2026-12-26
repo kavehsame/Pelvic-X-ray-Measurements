@@ -6,7 +6,7 @@ alongside this document. User workflows are in the [web manual](web-manual.md)
 and the Slicer extension's `documentation.md`. Testing methods and limitations
 are in [testing](testing.md).
 
-## Version 1.8.2 workspace
+## Version 1.8.3 workspace
 
 Keep the tool map and looping GIFs in the module's `Resources/PlacementHelp`. Both editions use `tools.json`. Include each file in the module CMake resources. The web builder packages the same bytes in the verified Start download. The browser creates blob URLs before handing the runtime to the worker. Never load help over the network after Start. A tool without a recording keeps written instructions. Check all four combinations for each neck tool, both shaft buttons, a tool without a clip, and a side or case change.
 
@@ -15,6 +15,12 @@ The toolbar shows Right before Left in both editions. The same order applies to 
 Planning starts off. Keep the experimental warning visible immediately below each checkbox. Web controls are constructed only for an opted-in session. Slicer uses `PelvicXrayMeasurementsWorkspace.py` for the right dock and top toolbar, showing them on module entry and hiding them on exit. Cup Center and wear remain post-operative. The option controls the interface and never removes stored annotations.
 
 Post-operative offsets require the active implant head and either the reference line or shaft axis. Seed the head guide at activation only. Never recalculate its midpoint on display refresh or import. The source roles remain editable. Test both sides, a tilted reference, shaft alignment, dragged endpoints and a CSV round trip. Smart placement uses the same geometry for new guides and keeps existing control points.
+
+## Visibility and keyboard controls
+
+Both editions use `Resources/shortcuts.json` and `Resources/Icons/eye.svg` and `eye-off.svg` from the Slicer module. Keep these files in CMake. The browser build embeds them in the page. The icon shows the current state. The tooltip describes the next click. Both shaft-axis rows reflect one visibility setting, including older scenes saved with a separate post-operative flag.
+
+Dispatch shortcuts through the normal buttons. In Slicer, `PelvicXrayMeasurementsControls.py` enables the keys only in the active module and releases them on exit. Keep text, number and selector controls, dialogs and modified shortcuts independent. In the image view, a selected implant takes priority over case navigation. Escape releases it. Test **S** and **Shift+S** with both new and existing output files. Preserve the web fix that reopens the exact saved scene after replacement instead of reusing an invalid file reference.
 
 ## Planning and implant overlays
 
@@ -100,7 +106,7 @@ in `PelvicXrayMeasurementsLib/`:
   resolution, then draws the optional measurement summary.
 
 Control points and derived nodes remain separate. Derived circles, ellipses and
-axes must follow edits and Hide state. Avoid coupling independent placement
+axes must follow edits and overlay visibility. Avoid coupling independent placement
 queues or allowing one tool's completion to finish another.
 
 ## Browser implementation

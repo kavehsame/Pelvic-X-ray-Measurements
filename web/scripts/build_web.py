@@ -273,6 +273,9 @@ def main():
         "componentTimeoutMs": 30_000,
         "help": read_help(),
         "placement": json.loads((PLACEMENT / "tools.json").read_bytes()),
+        "shortcuts": json.loads((PLACEMENT.parent / "shortcuts.json").read_bytes()),
+        "eyes": [(PLACEMENT.parent / "Icons" / name).read_text(encoding="utf-8")
+                 for name in ("eye.svg", "eye-off.svg")],
         "overlayGuide": overlay_guide.decode("utf-8"),
         "schematic": data_uri(ASSETS / "morphology_parameters_pothong_2023.png"),
     }

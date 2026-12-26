@@ -155,6 +155,36 @@ def test_invalid_window_keeps_display(session, low, high):
     assert (session.low, session.high) == initial
 
 
+def test_shared_shaft_axis_visibility_and_legacy_save(session):
+    c = session.controller
+    c.place(80, 40)
+    c.start("shaft_axis")
+    for point in [(55, 55), (75, 55), (57, 85), (73, 85)]:
+        c.place(*point)
+
+    def verify(hidden):
+        snap = session.snapshot()
+        assert snap["state"]["pelvic_hide_shaft_axis"] is hidden
+        assert snap["state"]["pelvic_hide_post_shaft_axis"] is hidden
+        roles = {m["role"] for m in snap["markups"]}
+        for role in ("shaftGuideProximal", "shaftGuideDistal", "shaftAxis"):
+            assert ("left_" + role in roles) != hidden
+
+    verify(False)
+    c.set_workflow_hidden("post_shaft_axis", True)
+    verify(True)
+    legacy = session.serialize()
+    legacy["settings"]["hidden_workflows"] = ["post_shaft_axis"]
+    session.restore(legacy)
+    verify(True)
+    session.controller.set_workflow_hidden("shaft_axis", False)
+    verify(False)
+    session.controller.set_workflow_hidden("shaft_axis", True)
+    verify(True)
+    session.controller.set_workflow_hidden("post_shaft_axis", False)
+    verify(False)
+
+
 def test_hidden_custom_measurements_survive_csv_and_scene_resume(session, tmp_path):
     session.controller.finish()
     session.controller.add_custom("line")
