@@ -9,6 +9,7 @@
 *.cmake text eol=lf
 *.csv -text
 *.png binary
+*.gif binary
 *.mrb binary
 *.npz binary
 *.wasm binary
