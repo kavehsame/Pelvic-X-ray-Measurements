@@ -7,6 +7,12 @@ software. Completed clinical validation is not claimed.
 
 ## Version changelog
 
+### V1.8.3
+
+- Use the eye beside a measurement to hide or show its overlay. Both Femoral Shaft Axis rows now show the same state.
+- Open **Shortcuts** beside **User Manual** to see the ten keyboard shortcuts. **S** exports the current case. **Shift+S** exports and advances.
+- Open the bundled user manual directly from the module.
+
 ### V1.8.2
 
 - Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.
@@ -33,7 +39,7 @@ software. Completed clinical validation is not claimed.
 ### V1.7.0
 
 - Render annotation exports at a useful resolution for small source images.
-- Add anterior and posterior acetabular wall contours with distinct colours, Hide controls and coordinate export.
+- Add anterior and posterior acetabular wall contours with distinct colours, visibility controls and coordinate export.
 - Enlarge the morphology-index diagram to fit the screen.
 
 ### V1.6.1
@@ -143,6 +149,21 @@ The **Enable Planning** checkbox is near the top of the module. Leave it uncheck
 11. Review the `Results` panel.
 12. Add optional case comments in the `Export and Save` section if needed.
 13. Use `Export All`, `Export All / Load Next Image`, or the more targeted export buttons as appropriate.
+
+## Keyboard shortcuts
+
+Choose **Shortcuts** beside **User Manual** to see the keys. Each shortcut uses the same action as its button. A disabled tool stays unavailable. Pressing a measurement key again can restart that measurement.
+
+- **S** runs **Export All** and keeps the current image open. **Shift+S** exports and loads the next image. The usual prompts still apply when an export already exists.
+- **←** and **→** open the previous and next images.
+- **F** fits the image to the view.
+- **C** starts **Calibration Ball**. **R** starts **Reference Line**.
+- **H** starts **Femur Head**. **I** starts **Implant Head Center**.
+- **A** opens the **Auto-place points** checklist when the required landmarks are ready.
+
+Shortcuts pause while you type, edit a number, choose from a list or use a dialog. In Planning, the arrow keys move the selected implant in the image. Press **Esc** to release it before using the arrows to change images.
+
+These shortcuts are active only in the Pelvic Xray Measurements module. Slicer keeps its own shortcuts when you leave the module.
 
 ## General Measurement Conventions
 
@@ -1184,16 +1205,9 @@ Measurement buttons use shading to communicate state:
 - already applied,
 - active while already applied.
 
-### Hide checkboxes
+### Overlay visibility
 
-Each measurement row includes a `Hide` checkbox.
-
-This checkbox:
-
-- hides the overlay geometry for that measurement,
-- does not delete the measurement,
-- does not remove the numeric result,
-- can be reversed at any time.
+An open eye means the overlay is visible. Click it to hide the overlay. Click the crossed-out eye to show it again. The points and results stay in the case. Both Femoral Shaft Axis rows control the same drawing.
 
 ## Using repeatable `Points & Lines & Angles` tools
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3
+
+- Use the eye beside a measurement to hide or show its overlay. Both Femoral Shaft Axis rows now show the same state.
+- Open **Shortcuts** beside **User Manual** to see the ten keyboard shortcuts. **S** exports the current case. **Shift+S** exports and advances.
+- The web app reopens replaced scenes during case navigation.
+- Slicer opens the bundled manual directly from the module.
+
 ## 1.8.2
 
 - Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.

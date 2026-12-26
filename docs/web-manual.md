@@ -8,6 +8,12 @@ medical software. Completed clinical validation is not claimed.
 
 ## Version history
 
+**1.8.3**
+
+- Use the eye beside a measurement to hide or show its overlay. Both Femoral Shaft Axis rows now show the same state.
+- Open **Shortcuts** beside **User Manual** to see the ten keyboard shortcuts. **S** exports the current case. **Shift+S** exports and advances.
+- Reopen a case after **Replace** without losing the latest edits or having to restart the app.
+
 **1.8.2**
 
 - Show placement instructions and looping examples on the right. Neck examples follow the selected guide count and centre lock.
@@ -81,6 +87,19 @@ The **Placement guide** on the right gives the next step. Where a recording is a
 
 The top bar repeats the side selector, previous and next image buttons and **Export All / Load Next Image**. The badge is blue for the patient's left and orange for the right. On a standard AP view the patient's left appears on your right. Check the image markers before placing points. In the web viewer, the badge follows rotation and mirroring. On narrow screens, use the button below the image to switch between the tools and the guide.
 
+## Keyboard shortcuts
+
+Choose **Shortcuts** beside **User Manual** to see the keys. Each shortcut uses the same action as its button. A disabled tool stays unavailable. Pressing a measurement key again can restart that measurement.
+
+- **S** runs **Export All** and keeps the current image open. **Shift+S** exports and loads the next image. The usual prompts still apply when an export already exists.
+- **←** and **→** open the previous and next images.
+- **F** fits the image to the view.
+- **C** starts **Calibration Ball**. **R** starts **Reference Line**.
+- **H** starts **Femur Head**. **I** starts **Implant Head Center**.
+- **A** opens the **Auto-place points** checklist when the required landmarks are ready.
+
+Shortcuts pause while you type, edit a number, choose from a list or use a dialog. In Planning, the arrow keys move the selected implant in the image. Press **Esc** to release it before using the arrows to change images.
+
 ## Open a case
 
 1. Select **Browse** under **Input Folder** and select a radiograph folder. You can also use **Open a file...** or drop selected radiographs onto the viewer.
@@ -101,7 +120,8 @@ When the output folder contains exports for the case, the app opens the most rec
 - Choose **Left** or **Right** to set the active anatomical side. The badge in the viewer displays the same side.
 - Select a measurement, then follow the prompt beneath the viewer. A dashed line follows the pointer from the latest point as you place a line, a contour or another landmark that needs several clicks. Tools with several guides advance after each pair of endpoints.
 - To edit a point, move the pointer near it until a ring appears, then drag. If points overlap, the label identifies the selected point. Click to cycle through the candidates, then drag the point you want. The constructions and results update during the drag. Release to keep the new position or press Escape to cancel the drag. Escape also exits Pan or stops an active point or line tool.
-- The selected tool is highlighted. Completed tools change colour. A disabled tool's help explains its prerequisites. **Hide** changes visibility and leaves the annotations and values available.
+- The selected tool is highlighted. Completed tools change colour. A disabled tool's help explains its prerequisites.
+- An open eye means the overlay is visible. Click it to hide the overlay. Click the crossed-out eye to show it again. The points and results stay in the case. Both Femoral Shaft Axis rows control the same drawing.
 - Hold the pointer over a tool or result for 2.5 seconds to read its help. The shaft morphology help includes the diagrams for CCR, CTI and CFI.
 
 ## 1: Setup

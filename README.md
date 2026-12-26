@@ -12,7 +12,7 @@ for diagnosis, treatment planning or other clinical decision-making.
 · [User manuals](docs/README.md)
 · [Software checks](https://kavehsame.github.io/Pelvic-X-ray-Measurements/tests/)
 
-[What changed in 1.8.2](docs/releases/v1.8.2.md)
+[What changed in 1.8.3](docs/releases/v1.8.3.md)
 
 ## Placement guide and optional Planning
 
@@ -40,6 +40,8 @@ Both editions use editable landmarks and the same measurement definitions. The w
 app uses a browser runtime and does not require Slicer, Python or an application
 server on the user's computer. Chrome or Edge provides the most convenient folder
 export workflow. See [privacy and file handling](docs/privacy.md).
+
+Use the eye beside a measurement to hide or show it. A crossed-out eye marks a hidden overlay. Choose **Shortcuts** beside **User Manual** for the keyboard guide.
 
 ## Start a case
 
@@ -78,12 +80,12 @@ The source retains one selected run for each edition:
 - [Slicer unit tests and full CSV replay](extension_source/SlicerPelvicXrayMeasurements/test_reports/current/index.html).
 - [Web unit tests and Chrome workflow replay](web/test_reports/current/index.html).
 
-The release check covers 118 Slicer unit tests, 75 web unit tests, all 413 rows of
+The release check covers 118 Slicer unit tests, 76 web unit tests, all 413 rows of
 the native synthetic CSV replay, 19 Chrome workflow groups and 11 component-download
 scenarios. The presentation checks cover implant and fragment placement, implant captions on the exported PNG, inlay wear and the offline implant guide. A separate cross-edition replay checks Planning landmarks, template vertices and measurements after reordering a CSV.
 The web measurement replay compares 58 measurements and 81 numeric values with a fixed reference.
 Interactive checks include multi-guide placement, shaft morphology, four shaft
-contours, shared landmarks, Smart Point Placement, visibility, export and resume.
+contours, shared landmarks, Smart Point Placement, keyboard shortcuts, overlay visibility, export and resume after replacing a saved scene.
 
 These tests establish software behaviour on the tested configuration, not clinical
 accuracy. A validation study is being performed to compare the tool with established

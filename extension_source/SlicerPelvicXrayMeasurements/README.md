@@ -8,6 +8,8 @@ scene, coordinate CSV or annotated image.
 
 ## Placement guide and Planning
 
+Use the eye beside a measurement to hide or show it. A crossed-out eye marks a hidden overlay. Choose **Shortcuts** beside **User Manual** for the keyboard guide.
+
 The right dock shows instructions and looping examples for placement. The top toolbar repeats the side, navigation and export-and-advance controls. Select **Enable Planning** near the top of the module to show the experimental controls.
 
 **Planning is experimental. Never rely on it for surgical planning or clinical decisions.**
