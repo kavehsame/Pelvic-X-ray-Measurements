@@ -43,12 +43,11 @@ HELP = {
     "lce": ("LCE Angle", "Fit the native head, then place the lateral sourcil point."),
     "acetabular_offset": (
         "Acetabular Offset",
-        "Place two guides at the medial pelvic landmark and head-center level.",
+        "Draw any missing pelvic and head guides. Drag the guides to adjust them.",
     ),
     "femoral_offset": (
         "Femoral Offset",
-        "Place a two-point guide at head-center level; its midpoint supplies the offset "
-        "landmark.",
+        "With the head and shaft axis defined, select Femoral Offset to add an editable guide through the head centre.",
     ),
     "extrusion": (
         "Femoral Head Extrusion Index",
@@ -89,12 +88,11 @@ HELP = {
     ),
     "post_acetabular_offset": (
         "Postoperative Acetabular Offset",
-        "Place two postoperative guides at the pelvic landmark and implant-head level.",
+        "Fit the implant head and draw the reference line. Place the pelvic guide. The other guide starts at the implant head centre. Drag either to adjust.",
     ),
     "post_femoral_offset": (
         "Postoperative Femoral Offset",
-        "Place a two-point guide at implant-head level; its midpoint supplies the "
-        "offset landmark.",
+        "Fit the implant head and define the shaft axis. Select Femoral Offset to add a parallel guide through the implant head centre. Drag to adjust.",
     ),
     "other_point": (
         "Point",
@@ -148,6 +146,9 @@ HELP = {
 }
 
 RESULTS = {
+    "cpah": ("CPAH type", "Native hip type I–IX from the lateral centre-edge and neck–shaft angles."),
+    "straight_cut_height": ("Straight cut height", "Distance from the native lesser trochanter tip to the medial start of the straight cut."),
+    "stepped_cut_height": ("Stepped cut height", "Distance from the native lesser trochanter tip to the medial start of the stepped cut."),
     "inlay_wear": ("Inlay wear estimate", "Projected head-to-shell centre distance on this film. Serial films are needed to measure change."),
     "head": ("Native Head Diameter", "Diameter of the fitted native-head circle."),
     "ccd": ("CCD Angle", "Obtuse angle between native neck and shaft axes."),

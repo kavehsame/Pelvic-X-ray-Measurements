@@ -19,9 +19,10 @@ CORE = SCRIPTS / "core"
 REFERENCE_ASSETS = SCRIPTS / "assets"
 STEP = SCRIPTS.parent
 sys.path.insert(0, str(STEP / "scripts"))
-from project import implant_files
+from project import EXTENSION, implant_files, within
 WEB = SCRIPTS / "ui"
 RUNTIME = SCRIPTS / "runtime"
+PLACEMENT = EXTENSION / "PelvicXrayMeasurements/Resources/PlacementHelp"
 OUTPUT = STEP / "build"
 OUTPUT.mkdir(exist_ok=True)
 DIST = OUTPUT / "web"
@@ -52,6 +53,7 @@ def archive_core(model_files):
         sources = {f"core/{p.name}": p.read_bytes() for p in CORE.glob("*.py")}
         sources["core/__init__.py"] = b""
         sources.update({f"core/{name}": data for name, data in implant_files(CORE).items()})
+        sources["core/planning_landmarks.json"] = (CORE / "planning_landmarks.json").read_bytes()
         sources.update(
             {f"core/resources/{name}": content for name, content in model_files.items()}
         )
@@ -100,6 +102,14 @@ def build_payload(runtime, model_files):
         name: content for name, content in runtime.items() if not name.endswith(".txt")
     }
     items["pydicom-code.zip"], omitted = pydicom_code(items.pop(PYDICOM_WHEEL))
+    # Share the installed Slicer resources. Check all variants at build time.
+    guides = json.loads((PLACEMENT / "tools.json").read_bytes())
+    for item in guides.values():
+        for name in item["clips"].values():
+            data = within(PLACEMENT / (name + ".gif")).read_bytes()
+            if not data.startswith(b"GIF89a") or b"NETSCAPE2.0" not in data:
+                raise ValueError(f"Invalid placement animation: {name}")
+            items["help/" + name + ".gif"] = data
     items["worker.js"] = (WEB / "worker.js").read_bytes()
     items["core.zip"] = archive_core(model_files)
     offsets, size = {}, 0
@@ -262,6 +272,7 @@ def main():
         "transportHash": digest(transport),
         "componentTimeoutMs": 30_000,
         "help": read_help(),
+        "placement": json.loads((PLACEMENT / "tools.json").read_bytes()),
         "overlayGuide": overlay_guide.decode("utf-8"),
         "schematic": data_uri(ASSETS / "morphology_parameters_pothong_2023.png"),
     }

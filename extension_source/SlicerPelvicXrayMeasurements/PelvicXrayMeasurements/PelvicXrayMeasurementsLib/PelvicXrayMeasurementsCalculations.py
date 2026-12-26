@@ -170,7 +170,6 @@ class MeasurementCalculationMixin:
                 self._update_side_sharp_angle(results, side_key, image_node, plane_normal)
                 self._update_side_femur_head(results, side_key)
                 self._update_side_implant_head(results, side_key)
-                self._update_side_planning(results, side_key, image_node, plane_normal)
                 self._update_side_lce_angle(results, side_key, image_node, plane_normal)
                 self._update_side_femoral_shaft_axis(results, side_key, image_node, plane_normal)
                 self._update_side_femoral_shaft_contours(results, side_key, image_node, plane_normal)
@@ -188,12 +187,18 @@ class MeasurementCalculationMixin:
                 self._update_side_postop_femoral_offset(results, side_key, plane_normal)
                 self._update_side_postop_global_offset(results, side_key)
                 self._update_side_implant_alignment(results, side_key, image_node, plane_normal)
+                self._update_side_planning(results, side_key, image_node, plane_normal)
             self._update_lld(results, image_node, plane_normal)
+            self._update_reconstruction_balance(results, image_node, plane_normal)
             self._update_other_points(results)
             self._update_other_lines(results, image_node, plane_normal)
             self._update_other_angles(results, image_node, plane_normal)
             self.apply_measurement_visibility_preferences()
-            self.update_fragment_display(image_node)
+            for side_key in SIDE_KEYS:
+                if results["sides"][side_key]["reduction_shift"] is not None:
+                    for role in ("planningStemAnchor", "fragmentTarget"):
+                        self.get_node(self.side_role(role, side_key)).SetDisplayVisibility(False)
+            self.update_fragment_display(image_node, results)
 
             self.latest_results = results
         finally:
@@ -618,7 +623,7 @@ class MeasurementCalculationMixin:
         shell = points("cupShellPoints")
         circle = circle_from_three_points(*shell[:3]) if len(shell) >= 3 else None
         center_node, circle_node = node("cupShellCenter"), node("cupShellCircle")
-        values = planning.cut_lengths(points("resectionStraight"), points("resectionStepped"))
+        values = planning.cut_lengths(points("resectionStraight"), points("resectionStepped"), points("planningLesserTrochanterTip"))
         if circle is not None:
             self._set_single_point(center_node, circle.center, f"CupShell_{side_key}_Center")
             self._update_model_polydata(circle_node, sphere_polydata(circle.center, circle.radius))
@@ -648,6 +653,8 @@ class MeasurementCalculationMixin:
         if side["fragment_pose"]["defined"] and image_node is not None:
             planning.plan_axes(node("fragmentTarget"), image_right_direction(image_node), image_up_direction(image_node))
         model("fragmentSourceOutline", [*cut, *boundary, cut[0]] if getattr(self, "_tracing_fragment_side", None) == side_key and boundary and len(cut) >= 2 else [])
+        geometries, paths = {}, {}
+        scale = template_display.scale(image_node, results["calibration"]["scaleFactor"])
         for kind in planning.COMPONENTS:
             key = "template_" + kind
             role = planning.TOOLS[key][1]
@@ -655,10 +662,46 @@ class MeasurementCalculationMixin:
             choice = planning.node_template_choice(node(role), kind, side_key)
             side[key]["implant"] = planning.implant_report(side_key, kind, choice) if anchor and choice else None
             path = []
+            geometry = {}
             if anchor and image_node is not None:
                 axes = planning.plan_axes(node(role), *template_display.axes(image_node))
-                scale = template_display.scale(image_node, results["calibration"]["scaleFactor"])
                 path = planning.outline(choice, anchor[0], side_key, *axes, scale)
+                geometry = planning.placed_landmarks(node(role), choice, anchor[0], side_key, axes, scale)
+            paths[kind] = (key, role, path, choice)
+            geometries[kind] = geometry
+        reference = results["referenceLine"]
+        lateral = superior = None
+        if reference["defined"] and image_node is not None and normal is not None:
+            lateral = lateral_reference_direction(reference["direction"], side_key, image_node)
+            superior = superior_reference_direction(reference["direction"], normal, image_node)
+        simulation, shift = planning.reconstruction(geometries["cup"], geometries["stem"],
+            points("femurHeadCenter"), points("shaftAxis"), reference["points"], lateral, superior)
+        side["reconstruction"] = simulation
+        side["planning_geometry"] = geometries
+        side["cpah"] = planning.cpah_type(
+            side["lceAngle"]["rawValue"] if side["lceAngle"]["defined"] else None,
+            side["ccdAngle"]["rawValue"] if side["ccdAngle"]["defined"] else None,
+        )
+        side["reduction_available"] = bool(shift is not None and side["fragment_pose"]["defined"])
+        reduce = side["reduction_available"] and node("fragmentTarget").GetAttribute(planning.REDUCE_FRAGMENT) == "1"
+        side["reduction_shift"] = shift if reduce else None
+        for kind, (key, role, path, choice) in paths.items():
+            delta = shift if reduce and kind == "stem" else None
+            if delta is not None:
+                path = [p + delta for p in path]
+            shown = dict(planning.geometry_points(kind, geometries[kind], delta))
+            if kind == "stem" and shift is not None and not reduce and np.linalg.norm(shift) > 1e-8:
+                head = geometries[kind]["head"]
+                shown["reduction_vector"] = [head, head + shift]
+            for field, (base, component, is_line) in planning.PLAN_GEOMETRY.items():
+                if component != kind:
+                    continue
+                if field not in shown:
+                    self._clear_markup(node(base))
+                elif is_line:
+                    self._set_line_points(node(base), *shown[field], "A", "B")
+                else:
+                    self._set_single_point(node(base), shown[field][0], base)
             target = node(role + "Outline")
             digest = planning.ITEMS.get(choice["id"], {}).get("image") if choice and path else None
             target.SetAttribute("PXM.TemplateArtwork", digest)
@@ -675,7 +718,19 @@ class MeasurementCalculationMixin:
                 model(role + "Outline", path)
             side[key]["defined"] = bool(path)
 
-    def update_fragment_display(self, volume):
+    def _update_reconstruction_balance(self, results, volume, normal):
+        reference = results["referenceLine"]
+        results["reconstruction_scale"] = template_display.scale(volume, results["calibration"]["scaleFactor"])
+        results["reconstruction_balance"] = {}
+        if not reference["defined"] or volume is None or normal is None:
+            return
+        lateral = lateral_reference_direction(reference["direction"], "left", volume)
+        superior = superior_reference_direction(reference["direction"], normal, volume)
+        reports = {side: results["sides"][side]["reconstruction"] for side in SIDE_KEYS}
+        results["reconstruction_balance"] = planning.bilateral_balance(
+            self._defined_points(self.get_node("lldPoints")), lateral, superior, reports)
+
+    def update_fragment_display(self, volume, results=None):
         """Display the transformed radiograph as a disposable foreground. Keep the measured volume intact."""
         import slicer
         self._fragment_hit_plans = {}
@@ -686,6 +741,7 @@ class MeasurementCalculationMixin:
         volume.GetRASToIJKMatrix(matrix)
         def to_pixel(p):
             return matrix.MultiplyPoint([*p, 1.0])[:2]
+        results = self.latest_results if results is None else results
         for side in SIDE_KEYS:
             boundary = self.get_node(self.side_role("fragmentBoundary", side))
             boundary.SetDisplayVisibility(getattr(self,"_tracing_fragment_side",None) == side and self.measurement_visible(MeasurementKey.BONE_FRAGMENT, side))
@@ -701,8 +757,10 @@ class MeasurementCalculationMixin:
             cut_points = self._defined_points(self.get_node(self.side_role(planning.CUT_ROLES[cut], side)))
             if len(cut_points) != (2 if cut == "straight" else 3):
                 continue
+            shift = results["sides"][side].get("reduction_shift")
+            pose = self._defined_points(target) if shift is None else [(cut_points[0] + cut_points[-1]) / 2 + shift]
             plan = planning.fragment_projection(cut_points,
-                self._defined_points(source), self._defined_points(target), angle, to_pixel, volume.GetSpacing(), rows_down=True)
+                self._defined_points(source), pose, angle if shift is None else 0, to_pixel, volume.GetSpacing(), rows_down=True)
             if plan:
                 self._fragment_hit_plans[side] = plan
                 plans.append(plan)

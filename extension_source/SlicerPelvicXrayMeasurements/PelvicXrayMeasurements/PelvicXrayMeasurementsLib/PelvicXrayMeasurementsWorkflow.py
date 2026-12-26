@@ -1422,6 +1422,10 @@ class WorkflowActionsMixin:
             measurement_key=MeasurementKey.FEMORAL_OFFSET,
             side_key=side_key,
         )
+        if not self.active_placement_queue:
+            self.instructions_label.setText(
+                "The guide starts at the femoral head centre, parallel to the shaft axis. Drag it to adjust."
+            )
 
     def on_extrusion_index_clicked(self, _checked: Any=False) -> None:
         """Start or restart the Extrusion Index workflow. Each button acts as both an entry point and a
@@ -1736,80 +1740,55 @@ class WorkflowActionsMixin:
             side_key=side_key,
         )
 
+    def _implant_offset_guide(self, side, acetabular):
+        """Centre new offset guides once. Leave later edits and restored points intact."""
+        results = self.logic.latest_results["sides"][side]
+        if not results["implantHead"]["defined"]:
+            return None
+        centre = results["implantHead"]["center"]
+        if acetabular:
+            direction = self._reference_superior_direction()
+            role = "postOpAcetabularOffsetLineB"
+        else:
+            shaft = results["femoralShaftAxis"]
+            direction = shaft["direction"] if shaft["defined"] else None
+            role = "postOpFemoralOffsetLine"
+        if direction is None:
+            return None
+        points = self._line_points_through(centre, direction)
+        return (role, points) if points else None
+
     def on_postop_acetabular_offset_clicked(self, _checked: Any=False) -> None:
-        """Start or restart the post-op Acetabular Offset workflow. Each button acts as both an entry
-        point and a reset shortcut so users can replace a measurement without hunting for separate
-        delete commands.
-        """
-
-        side_key = self.current_side_key()
-        side_label = self.current_side_label()
-        if not self.logic.latest_results["referenceLine"]["defined"]:
-            self._warn("Define the reference line before starting the post-operative acetabular offset.")
-            return
-
-        self.logic.reset_roles(
-            self.logic.side_roles(
-                ["postOpAcetabularOffsetLineA", "postOpAcetabularOffsetLineB"],
-                side_key,
-            ),
-            self.current_image_node(),
-        )
-        self._start_workflow(
-            f"{side_label} Post-Op Acetabular Offset",
-            [
-                {
-                    "role": self.logic.side_role("postOpAcetabularOffsetLineA", side_key),
-                    "persistent": False,
-                    "instruction": (
-                        f"Draw the first {side_label.lower()} post-operative acetabular offset line. "
-                        "Its angle is locked perpendicular to the reference line."
-                    ),
-                },
-                {
-                    "role": self.logic.side_role("postOpAcetabularOffsetLineB", side_key),
-                    "persistent": False,
-                    "instruction": (
-                        f"Draw the second {side_label.lower()} post-operative acetabular offset line. "
-                        "Its angle is locked perpendicular to the reference line."
-                    ),
-                },
-            ],
-            f"Draw the first {side_label.lower()} post-operative acetabular offset line.",
-            measurement_key=MeasurementKey.POSTOP_ACETABULAR_OFFSET,
-            side_key=side_key,
-        )
+        self._start_implant_offset(acetabular=True)
 
     def on_postop_femoral_offset_clicked(self, _checked: Any=False) -> None:
-        """Start or restart the post-op Femoral Offset workflow. Each button acts as both an entry
-        point and a reset shortcut so users can replace a measurement without hunting for separate
-        delete commands.
-        """
+        self._start_implant_offset(acetabular=False)
 
-        side_key = self.current_side_key()
-        side_label = self.current_side_label()
-        side_results = self.logic.latest_results["sides"][side_key]
-        if not side_results["femoralShaftAxis"]["defined"]:
-            self._warn("Define the femoral shaft axis before starting the post-operative femoral offset.")
+    def _start_implant_offset(self, acetabular):
+        side = self.current_side_key()
+        guide = self._implant_offset_guide(side, acetabular)
+        if not guide:
+            dependency = "reference line" if acetabular else "femoral shaft axis"
+            self._warn(f"Fit the implant head on the active side and define the {dependency} first.")
             return
-
-        self.logic.reset_roles(self.logic.side_roles(["postOpFemoralOffsetLine"], side_key), self.current_image_node())
-        self._start_workflow(
-            f"{side_label} Post-Op Femoral Offset",
-            [
-                {
-                    "role": self.logic.side_role("postOpFemoralOffsetLine", side_key),
-                    "persistent": False,
-                    "instruction": (
-                        f"Draw the {side_label.lower()} post-operative femoral offset line. "
-                        "It stays parallel to the femoral shaft axis."
-                    ),
-                }
-            ],
-            f"Draw the {side_label.lower()} post-operative femoral offset line.",
-            measurement_key=MeasurementKey.POSTOP_FEMORAL_OFFSET,
-            side_key=side_key,
+        role, points = guide
+        roles = ["postOpAcetabularOffsetLineA", role] if acetabular else [role]
+        self.logic.reset_roles(self.logic.side_roles(roles, side), self.current_image_node())
+        self._seed_side_role_if_empty(role, side, points)
+        label = "Acetabular" if acetabular else "Femoral"
+        key = MeasurementKey.POSTOP_ACETABULAR_OFFSET if acetabular else MeasurementKey.POSTOP_FEMORAL_OFFSET
+        instruction = (
+            "Draw the pelvic guide at the teardrop. The other guide passes through the implant head centre."
+            if acetabular else "The guide passes through the implant head centre. Drag it to adjust."
         )
+        self._start_workflow(
+            f"{self.current_side_label()} Post-Op {label} Offset",
+            [{"role": self.logic.side_role(base, side), "persistent": False, "instruction": instruction}
+             for base in roles],
+            instruction, measurement_key=key, side_key=side,
+        )
+        if not acetabular:
+            self.instructions_label.setText(instruction)
 
     def on_implant_alignment_clicked(self, _checked: Any=False) -> None:
         """Start or restart the Stem Alignment workflow. The tool mirrors the shaft-axis workflow so

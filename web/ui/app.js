@@ -24,6 +24,8 @@ const tools = new Map(), valueBoxes = new Map();
 const resultLabels = {
   calibration: "Calibration", reference: "Reference", lld: "LLD",
   inlay_wear: "Inlay wear estimate",
+  cpah: "CPAH type",
+  straight_cut_height: "Straight cut height", stepped_cut_height: "Stepped cut height",
   head: "Head Dia.", ccd: "CCD Angle", tonnis: "AI (Tönnis)", sharp: "Sharp", lce: "LCE",
   acetabular_offset: "Acetab. Off.", femoral_offset: "Femoral Off.", global_offset: "Global Off.",
   extrusion: "Extr. Idx", ccr: "CCR", cti: "CTI", cfi: "CFI",
@@ -32,7 +34,7 @@ const resultLabels = {
   post_acetabular_offset: "Post Acetab. Off.", post_femoral_offset: "Post Femoral Off.", post_global_offset: "Post Global Off.",
 };
 const resultOrder = ["head", "ccd", "tonnis", "sharp", "lce", "acetabular_offset", "femoral_offset", "global_offset", "extrusion",
-  "ccr", "cti", "cfi", "implant_head", "inlay_wear", "inclination", "ellipse_inclination", "cup_version", "implant_ccd", "stem_alignment",
+  "ccr", "cti", "cfi", "straight_cut_height", "stepped_cut_height", "implant_head", "inlay_wear", "inclination", "ellipse_inclination", "cup_version", "implant_ccd", "stem_alignment",
   "post_acetabular_offset", "post_femoral_offset", "post_global_offset"];
 const ioError = (error) => error?.name === "AbortError";
 
@@ -41,6 +43,59 @@ let entries = [], allFiles = new Map(), caseIndex = -1, working = new Map();
 let activeDirty = false, busy = false, startLocked = false;
 let sequence = 0;
 const pending = new Map();
+const placementURLs = new Map();
+let planningEnabled = false, guideKey = null;
+
+function switchPane(guide) {
+  $("workspace").classList.toggle("show-guide", guide);
+  $("switch-pane").textContent = guide ? "Tools" : (planningEnabled ? "Help & Planning" : "Tool help");
+}
+click("switch-pane", () => switchPane(!$("workspace").classList.contains("show-guide")));
+click("pause-clip", () => {
+  const img = $("placement-clip");
+  if (img.dataset.paused) {
+    img.src = placementURLs.get(img.dataset.clip);
+    delete img.dataset.paused;
+    $("pause-clip").textContent = "Pause";
+  } else if (img.complete && img.naturalWidth) {
+    // A static first frame keeps the example visible when motion is distracting.
+    const still = document.createElement("canvas");
+    still.width = img.naturalWidth;
+    still.height = img.naturalHeight;
+    still.getContext("2d").drawImage(img, 0, 0);
+    img.dataset.paused = "true";
+    img.src = still.toDataURL();
+    $("pause-clip").textContent = "Play";
+  }
+});
+
+function renderGuide(next) {
+  const state = next.state;
+  const key = state.pelvic_active_key || guideKey;
+  const item = tools.get(key);
+  const title = next.active_role ? state.pelvic_active_tool : item?.button.textContent;
+  $("active-tool").textContent = title && title !== "None" ? title : "Ready";
+  let mode = "default", caption = "";
+  if (key === "neck_axis" || key === "implant_neck") {
+    const prefix = key === "neck_axis" ? "pelvic_neck" : "pelvic_implant_neck";
+    const single = !!state[prefix + "_use_single_guide"], locked = !!state[prefix + "_lock_to_center"];
+    mode = (single ? "single" : "two") + (locked ? "_locked" : "_free");
+    caption = (single ? "One guide" : "Two guides") + " · Centre lock " + (locked ? "on" : "off");
+  }
+  const clip = APP_CONFIG.placement[key]?.clips[mode];
+  const img = $("placement-clip");
+  if ((img.dataset.clip || "") === (clip || "")) return;
+  $("example").hidden = !clip;
+  $("pause-clip").textContent = "Pause";
+  delete img.dataset.paused;
+  $("clip-mode").textContent = caption || "Example";
+  img.dataset.clip = clip || "";
+  if (clip) {
+    img.alt = "Placement example for " + item.button.textContent;
+    img.src = placementURLs.get(clip);
+  } else img.removeAttribute("src");
+}
+
 
 function request(action, args = {}, buffers = []) {
   const id = ++sequence;
@@ -83,6 +138,12 @@ async function checkedRuntime() {
   const manifest = JSON.parse(encoding.decode(bytes.subarray(4, 4 + length)));
   const files = Object.entries(manifest).map(([name, [at, size]]) => [name, bytes.subarray(4 + length + at, 4 + length + at + size)]);
   const vendored = new Map(files);
+  // Copy the small GIFs before the runtime buffer transfers to the worker.
+  for (const [name, data] of files) {
+    if (name.startsWith("help/") && name.endsWith(".gif")) {
+      placementURLs.set(name.slice(5, -4), URL.createObjectURL(new Blob([data], {type: "image/gif"})));
+    }
+  }
   const workerScript = new Blob([
     vendored.get("pyodide.js"), "\n",
     "globalThis.JPEGLossless=(()=>{const module={exports:{}};", vendored.get("jpeg-lossless.cjs"), "\nreturn module.exports;})();\n",
@@ -116,11 +177,17 @@ async function checkedRuntime() {
 
 click("start", async () => {
   $("start").disabled = true;
+  planningEnabled = $("enable-planning").checked;
+  $("enable-planning").disabled = true;
   $("start-error-details").hidden = true;
   $("start-status").textContent = "Checking for cached app components…";
   try {
     config = await checkedRuntime();
     renderControls(config);
+    $("quick-actions").hidden = false;
+    $("planning-pane").hidden = !planningEnabled;
+    $("workspace").classList.toggle("with-planning", planningEnabled);
+    switchPane(false);
     $("workspace").hidden = false;
     $("welcome").hidden = true;
     $("close-scene").hidden = false;
@@ -132,6 +199,7 @@ click("start", async () => {
     $("start-error-details").hidden = !error.details;
     $("start-error-text").textContent = error.details ? JSON.stringify(error.details, null, 2) : "";
     $("start").disabled = startLocked;
+    $("enable-planning").disabled = startLocked;
     $("start-progress").hidden = true;
   }
 });
@@ -158,6 +226,16 @@ async function run(label, fn) {
 
 async function command(action, args = {}, {dirty = false, reset = false, sync = false, files = []} = {}) {
   const next = await request(action, args, files);
+  if (reset || ["side", "close", "finish", "auto_place"].includes(action)) guideKey = null;
+  if (reset) switchPane(false);
+  if (action === "tool") guideKey = args.key;
+  if (action === "fragment") guideKey = "bone_fragment";
+  if (action === "custom") guideKey = "other_" + args.kind;
+  if (["tool", "fragment", "custom"].includes(action)) {
+    $("placement-help").scrollTop = 0;
+    $("guide-panel").scrollTop = 0;
+    if (matchMedia("(max-width: 600px)").matches) switchPane(true);
+  }
   await refresh(next, reset, sync);
   if (dirty && next.edited !== false) activeDirty = true;
   return next;
@@ -184,6 +262,7 @@ const viewer = new RadiographViewer($("radiograph"), {
   previewResults: (state) => {
     const shown = state ?? snap.state;
     renderResults(shown);
+    renderReconstruction(shown, false);
     const fragmentAngle = $("fragment-rotation");
     if (fragmentAngle && fragmentAngle !== document.activeElement && Number.isFinite(shown.pelvic_fragment_angle)) {
       fragmentAngle.value = String(Math.round(shown.pelvic_fragment_angle * 10) / 10);
@@ -228,7 +307,12 @@ function makeTool(section, key, label, custom = false) {
       viewer.selectedPlanRole = key.startsWith("template_")
         ? snap.state.pelvic_active_side + "_planning" + (key.endsWith("cup") ? "Cup" : "Stem") + "Anchor"
         : null;
-      await doAction(custom ? "custom" : "tool", custom ? {kind} : {key}, {dirty: true});
+      const head_label = key === "plan_stem_head" ? $("planning-head-label").value.trim() : undefined;
+      if (key === "plan_stem_head" && !head_label) {
+        $("planning-head-label").focus();
+        return setMessage("Enter a name for the head option first.");
+      }
+      await doAction(custom ? "custom" : "tool", custom ? {kind} : {key, head_label}, {dirty: true});
     }
     viewer.canvas.focus({preventScroll: true});
   });
@@ -279,6 +363,7 @@ async function chooseFragment(mode) {
   await doAction("fragment", {mode, cut}, {dirty: true});
 }
 const planningControls = new Map();
+let renderReconstruction = () => {};
 let implantCatalog = [];
 function planningFields(group, key) {
   const row = add(group, "div", "", "tool-options plan-options");
@@ -349,6 +434,91 @@ function planningFields(group, key) {
     });
   }
 }
+function makeReconstruction(section, manualTools) {
+  const open = add(section, "button", "AP Reconstruction…", "tool-button reconstruction-open");
+  open.id = "open-reconstruction";
+  const card = add($("planning-pane"), "section", "", "reconstruction-card");
+  card.id = "reconstruction-panel";
+  card.hidden = true;
+  card.setAttribute("aria-labelledby", "reconstruction-title");
+  open.setAttribute("aria-controls", card.id);
+  open.setAttribute("aria-expanded", "false");
+  const header = add(card, "div", "", "reconstruction-header");
+  add(header, "h3", "AP Reconstruction").id = "reconstruction-title";
+  const close = add(header, "button", "Close", "quiet compact");
+  function show(visible, focus = false) {
+    card.hidden = !visible;
+    section.hidden = visible;
+    if (visible) {
+      $("planning-pane").scrollTop = 0;
+      if (matchMedia("(max-width: 915px)").matches) $("guide-panel").scrollTop = $("placement-help").offsetHeight;
+    }
+    open.setAttribute("aria-expanded", String(visible));
+    if (focus) (visible ? close : open).focus();
+  }
+  open.onclick = () => show(card.hidden, true);
+  close.onclick = () => show(false, true);
+  const side = add(card, "p", "", "reconstruction-note");
+  const alignRow = add(card, "div", "", "align-actions");
+  const operate = (operation, options) => doAction("reconstruction", {operation, ...options}, {dirty: true});
+  const cup = add(alignRow, "button", "Cup to native head", "quiet");
+  const stem = add(alignRow, "button", "Stem to native shaft", "quiet");
+  cup.onclick = () => operate("align", {kind: "cup"});
+  stem.onclick = () => operate("align", {kind: "stem"});
+  const label = add(card, "label", "Stem head option");
+  const options = add(label, "select");
+  options.onchange = () => operate("head", {kind: "stem", label: options.value});
+  const reduce = check(card, "preview-reduction", "Preview reduction of retained fragment",
+    (checked) => operate("reduce", {checked}));
+  const summary = add(card, "div", "", "reconstruction-summary");
+  summary.setAttribute("role", "status");
+  const manual = add(card, "details", "", "reconstruction-manual");
+  add(manual, "summary", "Set or replace implant landmarks");
+  const status = add(manual, "p", "", "reconstruction-note");
+  for (const {key, label} of manualTools) {
+    makeTool(manual, key, label);
+    if (key === "plan_stem_head") {
+      const field = add(manual, "label", "Head option name for manual placement");
+      const headName = add(field, "input");
+      headName.type = "text";
+      headName.id = "planning-head-label";
+      headName.maxLength = 64;
+      headName.value = "Standard";
+      headName.oninput = renderAvailability;
+    }
+  }
+  add(manual, "p", "Click an applied button again to clear that manual placement.", "reconstruction-note");
+  const advanced = add(card, "details", "", "reconstruction-detail");
+  add(advanced, "summary", "More measurements");
+  const remainder = add(advanced, "div", "", "reconstruction-summary");
+  const primary = /^(Projected length change|Global offset change|Simulated LLD)/;
+  renderReconstruction = (state, locked) => {
+    open.disabled = !snap?.loaded;
+    if (open.disabled && !card.hidden) show(false);
+    side.textContent = state.pelvic_active_side === "right" ? "Right hip" : "Left hip";
+    cup.disabled = locked || !state.pelvic_can_align_cup;
+    stem.disabled = locked || !state.pelvic_can_align_stem;
+    const names = state.pelvic_head_options || [];
+    if (options.dataset.items !== JSON.stringify(names)) {
+      options.replaceChildren(...names.map((name) => new Option(name, name)));
+      options.dataset.items = JSON.stringify(names);
+    }
+    options.disabled = locked || !names.length;
+    options.value = state.pelvic_head_option ?? "";
+    reduce.disabled = locked || !state.pelvic_reduction_available;
+    reduce.checked = !!state[`pelvic_reduction_shift_${state.pelvic_active_side}`];
+    const lines = (state.pelvic_reconstruction_summary || "").split("\n");
+    const headline = lines.filter(line => primary.test(line));
+    const remaining = headline.length ? lines.filter(line => !primary.test(line)) : [];
+    const text = (headline.length ? headline : lines).join("\n");
+    if (summary.textContent !== text) summary.textContent = text;
+    remainder.textContent = remaining.join("\n");
+    advanced.hidden = !remaining.length;
+    const ready = state.pelvic_reconstruction_geometry || {};
+    status.textContent = [["cup", "Cup"], ["axis", "Stem axis"], ["head", "Head centre"]]
+      .map(([key, name]) => name + (ready[key] ? " ready" : " needed")).join(" · ");
+  };
+}
 function makeOverlayImport(section) {
   const row = add(section, "div", "", "tool-row overlay-import-row");
   const button = add(row, "button", "Import overlay pack…", "tool-button");
@@ -379,22 +549,31 @@ function renderControls(initial) {
   implantCatalog = initial.planning_catalog || [];
   const list = $("measurement-tools");
   initial.sections.forEach((section, index) => {
-    if (section.label === "6: Contours") {
+    const plan = section.label === "Planning";
+    if (plan && !planningEnabled) return;
+    if (section.label === "5: Contours") {
       const custom = add(list, "section", "", "tool-section");
-      add(custom, "h2", "5: Points & Lines & Angles");
+      add(custom, "h2", "4: Points & Lines & Angles");
       for (const name of ["Point", "Line", "Angle"]) makeTool(custom, "other_" + name.toLowerCase(), name, true);
     }
-    const row = add(list, "section", "", "tool-section");
+    const row = add(plan ? $("planning-pane") : list, "section", "", "tool-section");
     add(row, "h2", section.label);
+    const reconstructionTools = [];
     section.tools.forEach(({key, label}) => {
+      if (key.startsWith("plan_")) {
+        reconstructionTools.push({key, label});
+        return;
+      }
       if (key === "template_cup") makeOverlayImport(row);
       makeTool(row, key, label);
       if (key.startsWith("template_") || key === "bone_fragment") planningFields(tools.get(key).group, key);
     });
+    if (plan) makeReconstruction(row, reconstructionTools);
   });
   function result(container, key, bilateral) {
     const row = add(container, "div", "", "result-row" + (bilateral ? "" : " global"));
     row.dataset.help = "result_" + key;
+    if (key === "cpah") row.classList.add("cpah-result");
     row.tabIndex = 0;
     add(row, "span", resultLabels[key]);
     for (const side of (bilateral ? ["right", "left"] : [""])) {
@@ -405,12 +584,17 @@ function renderControls(initial) {
     }
   }
   ["calibration", "reference", "lld"].forEach((key) => result($("global-results"), key, false));
-  resultOrder.forEach((key) => result($("bilateral-results"), key, true));
+  for (const key of resultOrder) {
+    if (!planningEnabled && key.endsWith("_cut_height")) continue;
+    result($("bilateral-results"), key, true);
+    if (key === "cfi") result($("bilateral-results"), "cpah", true);
+  }
 }
 
 function renderAvailability() {
   const state = snap?.state || {};
   const loaded = !!snap?.loaded;
+  renderReconstruction(state, busy || !loaded || !!snap?.active_role);
   for (const [key, render] of planningControls) {
     render(state);
     if (key === "bone_fragment") continue;
@@ -424,7 +608,9 @@ function renderAvailability() {
   for (const [key, tool] of tools) {
     const {button, hide, count, custom, kind, group, options} = tool;
     const enabled = custom ? state[`pelvic_other_${kind}_enabled`] : state[`pelvic_enabled_${key}`];
-    const applied = custom ? state[`pelvic_other_${kind}_applied`] : state[`pelvic_applied_${key}`];
+    const applied = key === "plan_stem_head"
+      ? state.pelvic_manual_head_options?.includes($("planning-head-label").value.trim())
+      : custom ? state[`pelvic_other_${kind}_applied`] : state[`pelvic_applied_${key}`];
     button.disabled = busy || !enabled;
     button.dataset.active = String(state.pelvic_active_key === key);
     button.dataset.applied = String(!!applied);
@@ -452,6 +638,9 @@ function renderAvailability() {
   $("clear-output").disabled = busy || !outputHandle;
   $("case-prev").disabled = busy || caseIndex <= 0;
   $("case-next").disabled = busy || caseIndex + 1 >= entries.length;
+  for (const id of ["side-left", "side-right", "case-prev", "case-next"]) {
+    $("top-" + id).disabled = $(id).disabled;
+  }
   $("case-number").disabled = $("case-go").disabled = busy || entries.length < 2;
   for (const button of document.querySelectorAll("[data-export]")) {
     button.disabled = busy || !loaded || (button.dataset.advance && (!outputHandle || caseIndex >= entries.length - 1));
@@ -467,8 +656,17 @@ async function refresh(next, reset, sync) {
   $("side-badge").hidden = !next.loaded;
   $("side-badge").dataset.side = state.pelvic_active_side;
   $("side-badge").textContent = "ACTIVE SIDE: " + state.pelvic_active_side.toUpperCase();
-  for (const side of ["left", "right"]) $("side-" + side).setAttribute("aria-pressed", String(state.pelvic_active_side === side));
-  $("active-tool").textContent = next.active_role ? state.pelvic_active_tool : "Ready";
+  // In a standard AP view the patient's left is on the viewer's right.
+  const turns = next.image?.turns || 0;
+  let edge = (turns + (state.pelvic_active_side === "left" ? 0 : 2)) % 4;
+  if (next.image?.mirrored && edge % 2 === 0) edge = 2 - edge;
+  $("side-badge").dataset.edge = ["right", "bottom", "left", "top"][edge];
+  for (const side of ["left", "right"]) {
+    for (const prefix of ["side-", "top-side-"]) {
+      $(prefix + side).setAttribute("aria-pressed", String(state.pelvic_active_side === side));
+    }
+  }
+  renderGuide(next);
   setMessage(state.pelvic_instruction);
   if (!next.loaded) $("viewer-meta").textContent = "";
   if (document.activeElement !== $("ball")) $("ball").value = state.pelvic_ball_diameter;
@@ -546,6 +744,8 @@ function updateCaseLabel() {
   $("case-name").title = entry?.file.name || "";
   $("case-count").textContent = entry ? `${caseIndex + 1} of ${entries.length}`
     : entries.length ? `${entries.length} available` : "";
+  $("top-count").textContent = entry ? (caseIndex + 1) + " / " + entries.length : "—";
+  $("top-count").title = entry?.file.name || "";
   $("case-jump").hidden = entries.length < 2;
   $("case-number").max = String(entries.length);
   $("case-number").value = "";
@@ -727,6 +927,9 @@ click("browse-output", () => run("", async () => {
   }
 }));
 click("clear-output", () => { outputHandle = null; $("output-path").value = ""; renderAvailability(); });
+for (const id of ["side-left", "side-right", "case-prev", "case-next"]) {
+  click("top-" + id, () => $(id).click());
+}
 click("case-prev", () => run("", () => loadCase(caseIndex - 1)));
 click("case-next", () => run("", () => loadCase(caseIndex + 1)));
 $("case-number").addEventListener("input", () => setCaseJumpError(""));
@@ -837,6 +1040,17 @@ $("auto-form").addEventListener("submit", (event) => {
   else setMessage("No features selected.");
 });
 document.addEventListener("keydown", (event) => {
+  if (event.target === viewer.canvas && !event.ctrlKey && !event.metaKey && !busy && !snap?.active_role &&
+      !document.querySelector("dialog[open]") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+    const role = viewer.selectedPlanRole;
+    const kind = role?.endsWith("_planningCupAnchor") ? "cup" : role?.endsWith("_planningStemAnchor") ? "stem" : null;
+    if (kind && snap?.rotation_handles?.[role] && (!event.altKey || ["ArrowLeft", "ArrowRight"].includes(event.key))) {
+      event.preventDefault();
+      doAction("reconstruction", {operation: "nudge", kind, key: event.key.slice(5),
+        rotate: event.altKey, fine: event.shiftKey}, {dirty: true});
+      return;
+    }
+  }
   if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
   if (viewer.gesture?.pan || viewer.panMode) {
     event.preventDefault();

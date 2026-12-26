@@ -153,12 +153,12 @@ WORKFLOW_SECTIONS: tuple[tuple[str, tuple[PlacementWorkflow, ...]], ...] = (
         ),
     ),
     (
-        "3: Planning",
+        "Planning",
         tuple(PlacementWorkflow(key, spec[0], (PlacementStep(spec[1], spec[4], persistent=True),))
               for key, spec in planning.TOOLS.items() if key != "cup_center"),
     ),
     (
-        "4: Post-Operative (THA)",
+        "3: Post-Operative (THA)",
         (
             PlacementWorkflow(
                 "implant_head",
@@ -204,19 +204,19 @@ WORKFLOW_SECTIONS: tuple[tuple[str, tuple[PlacementWorkflow, ...]], ...] = (
                 "post_acetabular_offset",
                 "Acetabular Offset",
                 (
-                    _line("postOpAcetabularOffsetLineA", "Draw the first postoperative acetabular-offset line."),
-                    _line("postOpAcetabularOffsetLineB", "Draw the second postoperative acetabular-offset line."),
+                    _line("postOpAcetabularOffsetLineA", "Draw the pelvic guide at the teardrop. The other guide already passes through the implant head centre."),
+                    _line("postOpAcetabularOffsetLineB", "Adjust the guide through the implant head centre."),
                 ),
             ),
             PlacementWorkflow(
                 "post_femoral_offset",
                 "Femoral Offset",
-                (_line("postOpFemoralOffsetLine", "Draw the postoperative femoral-offset line."),),
+                (_line("postOpFemoralOffsetLine", "The guide passes through the implant head centre. Drag it to adjust."),),
             ),
         ),
     ),
     (
-        "6: Contours",
+        "5: Contours",
         tuple(
             PlacementWorkflow(
                 key,
@@ -329,7 +329,7 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             self.server.state[f"pelvic_{kind}_lock_to_center"] = lock
             self.server.state[f"pelvic_{kind}_use_single_guide"] = single
 
-    def start(self, workflow_key: str) -> None:
+    def start(self, workflow_key: str, head_label="Standard") -> None:
         """Start a tool, alternating shared/manual redraws independently per side."""
         if (
             self._active_node is not None
@@ -357,11 +357,26 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         if missing:
             self.server.state.pelvic_instruction = "Requires " + ", ".join(missing) + " before this tool can be used."
             return
+        if workflow_key in planning.LANDMARK_TOOLS:
+            if self._active_node is not None and self._workflow_key == workflow_key:
+                self.finish()
+                self.update_derived()
+                return
+            kind, mode = planning.LANDMARK_TOOLS[workflow_key]
+            node, choice, _, _ = self._landmark_anchor(side, kind)
+            name = planning.head_label(head_label) if mode == "head" else None
+            if planning.manual_landmark(node, choice, mode, name):
+                self.finish(silent=True)
+                planning.clear_landmark(node, choice, mode, name)
+                self.server.state.pelvic_instruction = "Manual implant landmarks cleared."
+                self.update_derived()
+                return
         self.finish(silent=True)
         self._workflow_key = workflow_key
+        if workflow_key == "plan_stem_head":
+            self._planning_head_label = planning.head_label(head_label)
         steps = list(workflow.steps)
-        # The extension exposes these options before placement. A single guide is
-        # sufficient only when the derived axis is constrained through the head center.
+        # The single-guide variant may be free or constrained through the centre.
         if workflow_key == "neck_axis" and bool(getattr(self.server.state, "pelvic_neck_use_single_guide", False)):
             steps = steps[:1]
         if workflow_key == "implant_neck" and bool(
@@ -370,7 +385,7 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             steps = steps[:1]
         self._steps = [(side_role(side, step.base_role) if step.bilateral else step.base_role, step) for step in steps]
         previous = self.node_for_role(self._steps[0][0])
-        plan_attrs = {attr: previous.GetAttribute(attr) for attr in (planning.TEMPLATE_ATTRIBUTE, planning.FRAGMENT_CUT, planning.FRAGMENT_ANGLE, planning.VIEW_AXES)} if previous is not None and workflow_key in planning.TOOLS else {}
+        plan_attrs = {attr: previous.GetAttribute(attr) for attr in planning.PLAN_ATTRIBUTES} if previous is not None and workflow_key in planning.TOOLS else {}
         next_shared = previous.GetAttribute(NEXT_SHARED_ATTRIBUTE) if previous is not None else None
         use_shared = (next_shared == "1") if next_shared is not None else True
         for role, _step in self._steps:
@@ -399,6 +414,10 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                 self._clear_circle_model(circle_role)
                 self._remove_role(center_role)
         self._step_index = 0
+        # A fresh guide is centred once. Never reseed during edits, refresh or CSV import.
+        if workflow_key in {"post_acetabular_offset", "post_femoral_offset"}:
+            role, points = self.implant_offset_guide(workflow_key, side)
+            self._seed_side_role_if_empty(role, side, points)
         instruction = self.seed_shared_landmarks(workflow_key, side) if use_shared else None
         if instruction:
             self._steps[0] = (
@@ -416,6 +435,11 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         self._hidden_workflows.discard(self.visibility_key(workflow_key, side))
         self.server.state[f"pelvic_hide_{workflow_key}"] = False
         self._activate_step()
+        if workflow_key in {"femoral_offset", "post_femoral_offset"} and not self._active_node:
+            head = "implant" if workflow_key == "post_femoral_offset" else "femoral"
+            self.server.state.pelvic_instruction = (
+                f"The guide starts at the {head} head centre, parallel to the shaft axis. Drag it to adjust."
+            )
         if plan_attrs:
             source = self.node_for_role(self._steps[0][0])
             for attr, value in plan_attrs.items():
@@ -452,6 +476,10 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         shaft = self.points_for_role(side_role(side, "shaftAxis"))
         if key in {"femoral_offset", "post_femoral_offset", "stem_alignment", "morphology"} and len(shaft) < 2:
             missing.append("the active-side Femoral Shaft Axis")
+        if key in {"post_acetabular_offset", "post_femoral_offset"} and not self.points_for_role(
+            side_role(side, "implantHeadCenter")
+        ):
+            missing.append("the active-side Implant Head Center")
         if key == "lce" and not self.latest_results["sides"][side]["femurHead"]["defined"]:
             missing.append("the active-side Femur Head")
         if key in {"neck_axis", "implant_neck"}:
@@ -465,6 +493,11 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                 missing.append("patient pixel spacing or a defined Calibration Ball")
             if not planning.default_template(component, side):
                 missing.append("a local AP template library")
+        if key in planning.LANDMARK_TOOLS:
+            kind, _ = planning.LANDMARK_TOOLS[key]
+            node = self.planning_node(side, "template_" + kind)
+            if not self._landmark_anchor(side, kind) or not node.visible or self.server.state.get(f"pelvic_reduction_shift_{side}") is not None:
+                missing.append("a visible placed " + kind + " template with the reduction preview off")
         if key in ("bone_fragment", "fragment_pose"):
             if not planning.available_cuts(lambda base: self.points_for_role(side_role(side, base))):
                 missing.append("the selected neck resection")
@@ -481,6 +514,8 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         if self._active_node is not None:
             for tag in self._observer_tags:
                 self._active_node.RemoveObserver(tag)
+            if self._workflow_key in planning.LANDMARK_TOOLS:
+                self._remove_role(self._active_node.GetAttribute(ROLE_ATTRIBUTE))
             for index in reversed(range(self._active_node.GetNumberOfControlPoints())):
                 if self._active_node.GetNthControlPointPositionStatus(index) != self._active_node.PositionDefined:
                     self._active_node.RemoveNthControlPoint(index)
@@ -554,6 +589,13 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                 return
             for tag in self._observer_tags:
                 caller.RemoveObserver(tag)
+            error = None
+            if self._workflow_key in planning.LANDMARK_TOOLS:
+                try:
+                    self._capture_plan_landmarks(self._workflow_key, caller)
+                except ValueError as exc:
+                    error = str(exc)
+                self._remove_role(role)
             self._observer_tags = []
             self._active_node = None
             self._step_index += 1
@@ -563,6 +605,8 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             else:
                 self.finish()
                 self.update_derived()
+                if error:
+                    self.server.state.pelvic_instruction = error
         finally:
             if self._active_node is None:
                 self._transitioning = False
@@ -676,15 +720,16 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                     source = self.node_for_role(source_role)
                     if source is not None:
                         self._watch_circle_source(source_role, source)
-                self._update_planning(side)
                 self._update_axes_for_side(side)
                 self._update_morphology_for_side(side)
+                self._update_planning(side)
                 self._refresh_cup_opening_ellipse(side)
                 self._update_angle_constructions(side)
                 self._classify_shaft_contours(side)
             self._update_lld()
             self._sync_active_side_badge()
             self._update_result_fields()
+            self._update_plan_summary()
             self._update_tool_states()
             self._update_custom_measurements()
         finally:
@@ -738,6 +783,19 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                 complete = complete and len(self.points_for_role(side_role(side, axis_base))) >= 2
             if key == "morphology":
                 complete = complete and len(self.points_for_role(side_role(side, "shaftMorphologyPoints"))) == 10
+            if key in planning.LANDMARK_TOOLS:
+                kind, mode = planning.LANDMARK_TOOLS[key]
+                placement = self._landmark_anchor(side, kind)
+                complete = False
+                if placement:
+                    node, choice, _, _ = placement
+                    if mode == "head":
+                        entry = planning.read_landmarks(node.GetAttribute(planning.IMPLANT_LANDMARKS)).get(choice["id"], {})
+                        self.server.state.pelvic_manual_head_options = list(entry.get("heads", {}))
+                    else:
+                        complete = planning.manual_landmark(node, choice, mode)
+                elif mode == "head":
+                    self.server.state.pelvic_manual_head_options = []
             self.server.state[f"pelvic_applied_{key}"] = bool(complete)
         reference = self.points_for_role("referenceLine")
         native = bool(self.points_for_role(side_role(side, "femurHeadCenter")))
@@ -1222,6 +1280,60 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
         image = self.current_image_node()
         return planning.template_scale(self._calibration_scale(), image is not None and image.planning_metric)
 
+    def _landmark_anchor(self, side, kind):
+        node = self.planning_node(side, "template_" + kind)
+        if node is None or not node.points or self._template_scale() is None:
+            return None
+        choice = planning.template_choice(kind, node.GetAttribute(planning.TEMPLATE_ATTRIBUTE), side, allow_missing=True)
+        if not choice or choice["id"] not in planning.ITEMS:
+            return None
+        axes = planning.plan_axes(node, *self.current_image_node().planning_axes)
+        return node, choice, node.points[0], axes
+
+    def _capture_plan_landmarks(self, key, draft):
+        side = str(self.server.state.pelvic_active_side)
+        kind, mode = planning.LANDMARK_TOOLS[key]
+        placement = self._landmark_anchor(side, kind)
+        if placement is None:
+            raise ValueError("Place the implant template first.")
+        node, choice, anchor, axes = placement
+        planning.save_landmarks(node, choice, mode, draft.points, anchor, planning.implant_frame(choice, side, *axes),
+                                self._template_scale(), getattr(self, "_planning_head_label", None))
+
+    def reconstruction_action(self, args):
+        side = str(self.server.state.pelvic_active_side)
+        action = args["operation"]
+        if action == "reduce":
+            target = self.planning_node(side, "fragment_pose")
+            if target is None or not target.points:
+                return False
+            target.SetAttribute(planning.REDUCE_FRAGMENT, "1" if args["checked"] else "0")
+        else:
+            kind = args["kind"]
+            placement = self._landmark_anchor(side, kind)
+            if placement is None:
+                return False
+            node, choice, anchor, axes = placement
+            if action == "head":
+                planning.save_landmarks(node, choice, "select", (), anchor, None, None, args["label"])
+            else:
+                if action == "align":
+                    points = lambda role: self.points_for_role(side_role(side, role))
+                    pose = planning.align_pose(kind, node, anchor, choice, side, axes, self._template_scale(),
+                                               points("femurHeadCenter"), points("shaftAxis"))
+                elif action == "nudge" and node.visible:
+                    pose = planning.nudge_pose(anchor, choice, args["key"], np.asarray([-1., 0, 0]), np.asarray([0., 1, 0]),
+                                               self._template_scale(), args.get("fine"), args.get("rotate"))
+                else:
+                    return False
+                if pose is None:
+                    return False
+                position, choice = pose
+                node.SetAttribute(planning.TEMPLATE_ATTRIBUTE, json.dumps(choice))
+                node.SetNthControlPointPositionWorld(0, position)
+        self.update_derived()
+        return True
+
     def _update_planning(self, side):
         points = lambda base: self.points_for_role(side_role(side, base))
         def draw(base, path):
@@ -1252,6 +1364,7 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
                 and len(cut) == (2 if cut_key == "straight" else 3) and not tracing
             )
         scale = self._template_scale()
+        geometries, paths = {}, {}
         for kind in planning.COMPONENTS:
             key = "template_" + kind
             node = self.planning_node(side, key)
@@ -1262,16 +1375,53 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             anchors = points(role)
             self.server.state[f"pelvic_placed_{side}_{kind}"] = planning.implant_report(side, kind, choice) if anchors and choice else None
             path = []
+            geometry = {}
             if anchors:
                 axes = planning.plan_axes(node, *self.current_image_node().planning_axes)
                 path = planning.outline(choice, anchors[0], side, *axes, scale)
-            draw(role + "Outline", path)
+                geometry = planning.placed_landmarks(node, choice, anchors[0], side, axes, scale)
+            geometries[kind] = geometry
+            paths[kind] = (role, path, choice)
+        state = self.server.state
+        lateral, superior = self._reference_directions(side)
+        values, shift = planning.reconstruction(geometries["cup"], geometries["stem"],
+            points("femurHeadCenter"), points("shaftAxis"), self.points_for_role("referenceLine"),
+            None if lateral is None else np.array([*lateral, 0.]),
+            None if superior is None else np.array([*superior, 0.]))
+        available = shift is not None and target is not None and bool(target.points) and len(boundary) >= 2 and len(cut) == (2 if cut_key == "straight" else 3)
+        reduce = available and target.GetAttribute(planning.REDUCE_FRAGMENT) == "1"
+        state[f"pelvic_reconstruction_{side}"] = values
+        state[f"pelvic_reduction_shift_{side}"] = shift.tolist() if reduce else None
+        if active:
+            state.pelvic_reduction_available = available
+            state.pelvic_can_align_cup = "cup" in geometries["cup"] and len(points("femurHeadCenter")) == 1
+            state.pelvic_can_align_stem = "axis" in geometries["stem"] and len(points("shaftAxis")) == 2
+            state.pelvic_head_options = geometries["stem"].get("heads", [])
+            state.pelvic_head_option = geometries["stem"].get("selected")
+            state.pelvic_reconstruction_geometry = {
+                name: field in geometries[kind]
+                for kind, field, name in (("cup", "cup", "cup"), ("stem", "axis", "axis"), ("stem", "head", "head"))
+            }
+        for kind, (role, path, choice) in paths.items():
+            delta = shift if reduce and kind == "stem" else None
+            draw(role + "Outline", path if delta is None else [p + delta for p in path])
             model = self._existing_model_for_role(side_role(side, role + "Outline"))
             if model is not None:
                 model.SetAttribute("PXM.TemplateArtwork", planning.ITEMS.get(choice["id"], {}).get("image") if choice else None)
+            shown = dict(planning.geometry_points(kind, geometries[kind], delta))
+            if kind == "stem" and shift is not None and not reduce and np.linalg.norm(shift) > 1e-8:
+                head = geometries[kind]["head"]
+                shown["reduction_vector"] = [head, head + shift]
+            for field, (base, component, _line) in planning.PLAN_GEOMETRY.items():
+                if component != kind:
+                    continue
+                if field in shown:
+                    self.put_points(side_role(side, base), shown[field], derived=True)
+                else:
+                    self._remove_role(side_role(side, base))
         head, shell = points("implantHeadCenter"), points("cupShellCenter")
         wear_role = side_role(side, "inlayWearLine")
-        values = planning.cut_lengths(points("resectionStraight"), step)
+        values = planning.cut_lengths(points("resectionStraight"), step, points("planningLesserTrochanterTip"))
         if head and shell:
             values["inlay_wear"] = float(np.linalg.norm((head[0] - shell[0])[:2]))
             self.put_points(wear_role, [shell[0], head[0]], derived=True)
@@ -1281,6 +1431,21 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             raw = values.get(key)
             self._store_result(f"pelvic_result_{side}_{key}", raw * scale if scale and raw is not None else raw,
                                " mm" if scale else " su")
+
+    def _update_plan_summary(self):
+        state = self.server.state
+        reports = {side: state.get(f"pelvic_reconstruction_{side}", {}) for side in ("left", "right")}
+        lateral, superior = self._reference_directions("left")
+        balance = planning.bilateral_balance(self.points_for_role("lldPoints"),
+            None if lateral is None else np.array([*lateral, 0.]),
+            None if superior is None else np.array([*superior, 0.]), reports)
+        state.pelvic_reconstruction_balance = balance
+        state.pelvic_reconstruction_summary = planning.planning_summary(
+            reports[str(state.pelvic_active_side)], self._template_scale(), balance)
+        for side in reports:
+            ccd = self._numeric_results.get(f"pelvic_result_{side}_ccd", (None, ""))[0]
+            lce = self._numeric_results.get(f"pelvic_result_{side}_lce", (None, ""))[0]
+            state[f"pelvic_result_{side}_cpah"] = planning.cpah_type(lce, ccd) or "—"
 
     def fragment_plans(self):
         volume = self.current_image_node()
@@ -1298,8 +1463,10 @@ class BrowserPlacementController(CustomMeasurementMixin, LandmarkReuseMixin):
             cut_points = points(planning.CUT_ROLES[cut])
             if len(cut_points) != (2 if cut == "straight" else 3):
                 continue
+            shift = self.server.state.get(f"pelvic_reduction_shift_{side}")
+            pose = points("fragmentTarget") if shift is None else [(cut_points[0] + cut_points[-1]) / 2 + shift]
             plan = planning.fragment_projection(cut_points, points("fragmentBoundary"),
-                                               points("fragmentTarget"), angle, volume.to_image,
+                                               pose, angle if shift is None else 0, volume.to_image,
                                                np.linalg.norm(volume.affine[:3, :2], axis=0), rows_down=True)
             if plan:
                 plan["side"] = side

@@ -16,6 +16,18 @@
       <img src="@@ICON@@" alt="" width="38" height="38">
       <div class="wordmark"><strong>Pelvic X-ray Measurements</strong><small>Web edition · v@@VERSION@@</small></div>
     </div>
+    <nav id="quick-actions" hidden aria-label="Active side and case">
+      <div class="segmented" aria-label="Active side">
+        <button type="button" id="top-side-right" aria-pressed="false" disabled>Right</button>
+        <button type="button" id="top-side-left" aria-pressed="true" disabled>Left</button>
+      </div>
+      <div class="case-stepper">
+        <button type="button" id="top-case-prev" class="quiet" aria-label="Previous image" disabled>‹</button>
+        <span id="top-count">—</span>
+        <button type="button" id="top-case-next" class="quiet" aria-label="Next image" disabled>›</button>
+      </div>
+      <button type="button" data-export="all" data-advance="true" id="top-export" aria-label="Export All / Load Next Image" disabled>Export All <span>/ Load Next Image</span> →</button>
+    </nav>
     <div class="header-actions">
       <span class="local-tag"><i></i> Local processing</span>
       <button type="button" id="manual-button" class="quiet">User Manual</button>
@@ -27,6 +39,10 @@
     <div class="welcome-copy">
       <h1>Pelvic X-ray<br>Measurements <span class="welcome-edition">for the web<sup aria-describedby="export-browser-note">*</sup></span></h1>
       <p>Measure and annotate pelvic radiographs. Images, annotations and exports stay on this device.</p>
+      <div class="plan-opt-in">
+        <label><input id="enable-planning" type="checkbox" autocomplete="off" aria-describedby="planning-warning"> Enable Planning</label>
+        <small id="planning-warning">Planning is experimental. Never rely on it for surgical planning or clinical decisions.</small>
+      </div>
       <button type="button" id="start" class="primary">Start <span aria-hidden="true">→</span></button>
       <div class="start-status" aria-live="polite"><span id="start-status"></span><progress id="start-progress" hidden></progress></div>
       <details id="start-error-details" hidden><summary>Download details for IT support</summary><pre id="start-error-text"></pre></details>
@@ -144,10 +160,25 @@
         </div>
       </div>
       <div class="viewer-footer">
-        <div class="instruction" role="status" aria-live="polite"><strong id="active-tool">Ready</strong><span id="instruction"></span></div>
+        <button type="button" class="quiet compact" id="switch-pane" aria-controls="guide-panel">Tool help</button>
         <div class="viewer-meta" id="viewer-meta"></div>
       </div>
     </section>
+    <aside id="guide-panel" aria-label="Tool help">
+      <section id="placement-help">
+        <h2>Placement guide</h2>
+        <div class="instruction" role="status" aria-live="polite">
+          <strong id="active-tool">Ready</strong>
+          <span id="instruction"></span>
+        </div>
+        <div id="example" hidden>
+          <img alt="" id="placement-clip">
+          <span id="clip-mode"></span>
+          <button type="button" id="pause-clip" class="quiet compact">Pause</button>
+        </div>
+      </section>
+      <div id="planning-pane" hidden></div>
+    </aside>
   </main>
 
   <dialog id="manual" class="manual-dialog">

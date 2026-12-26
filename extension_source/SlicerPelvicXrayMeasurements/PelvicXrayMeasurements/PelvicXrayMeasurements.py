@@ -69,6 +69,7 @@ from PelvicXrayMeasurementsConstants import (
 )
 import PelvicXrayMeasurementsPlanning as planning
 from PelvicXrayMeasurementsPlanInteraction import PlanInteractionMixin
+from PelvicXrayMeasurementsWorkspace import WorkspaceMixin
 from PelvicXrayMeasurementsCalculations import MeasurementCalculationMixin
 import PelvicXrayMeasurementsTemplateDisplay as template_display
 from PelvicXrayMeasurementsAutoPlacement import (
@@ -146,6 +147,7 @@ class PelvicXrayMeasurements(ScriptedLoadableModule):
 
 
 class PelvicXrayMeasurementsWidget(
+    WorkspaceMixin,
     PlanInteractionMixin,
     WorkflowActionsMixin,
     AnnotationImageExportMixin,
@@ -218,8 +220,12 @@ class PelvicXrayMeasurementsWidget(
         measurement interface easier to follow and maintain.
         """
 
+        self._remove_workspace()
         self._restore_standard_application_layout()
         self._detach_plan_view()
+        window = getattr(self, "reconstruction_window", None)
+        if window is not None:
+            window.close()
         self.removeObservers()
         self.logic = None  # Ignore deferred scene refreshes after the Qt controls are destroyed.
 
@@ -228,6 +234,7 @@ class PelvicXrayMeasurementsWidget(
         measurement interface easier to follow and maintain.
         """
 
+        self._show_workspace(True)
         self._plan_view_enabled = True
         self._set_default_extension_layout()
         self.logic.ensure_nodes()
@@ -239,8 +246,10 @@ class PelvicXrayMeasurementsWidget(
     def exit(self) -> None:
         """Restore Slicer's default multi-panel layout when the user leaves this module."""
 
+        self._show_workspace(False)
         self._plan_view_enabled = False
         self._detach_plan_view()
+        self.reconstruction_window.hide()
         self._restore_standard_application_layout()
 
     def _build_ui(self) -> None:
@@ -254,6 +263,7 @@ class PelvicXrayMeasurementsWidget(
         self.layout.addWidget(self._build_measurement_section())
         self.layout.addWidget(self._build_results_section())
         self.layout.addWidget(self._build_export_section())
+        self._build_workspace()
         self.layout.addStretch(1)
 
     def _build_version_label(self) -> None:
@@ -269,6 +279,15 @@ class PelvicXrayMeasurementsWidget(
             "Not intended for diagnosis, treatment planning or clinical decision-making."
         )
         self.layout.addWidget(self.research_use_label)
+        self.enable_planning = qt.QCheckBox("Enable Planning")
+        self.enable_planning.setChecked(False)
+        self.layout.addWidget(self.enable_planning)
+        self.planning_warning = qt.QLabel("Planning is experimental. Never rely on it for surgical planning or clinical decisions.")
+        self.planning_warning.setWordWrap(True)
+        self.planning_warning.setStyleSheet(
+            "QLabel { background: palette(alternate-base); border-left: 3px solid #ca8739; padding: 5px 8px; }"
+        )
+        self.layout.addWidget(self.planning_warning)
 
     def _build_case_section(self) -> Any:
         """Create the case-level controls for folders, image selection, annotator, and calibration."""
@@ -390,15 +409,14 @@ class PelvicXrayMeasurementsWidget(
         case_layout.addRow(self.open_csv_button)
 
         self.instructions_label = qt.QLabel(
-            "Start with the calibration ball using the diameter entered above, "
+            "Start with the calibration ball using the diameter in Case, "
             "or check Not Present to work in su only. "
             "For bilateral measurements, choose Left or Right first."
         )
         self.instructions_label.setWordWrap(True)
         self.instructions_label.setStyleSheet(
-            "QLabel { background: #eef6ff; border: 1px solid #b9d8ff; border-radius: 6px; padding: 8px; }"
+            "QLabel { background: palette(alternate-base); border-radius: 5px; padding: 7px; }"
         )
-        case_layout.addRow("Workflow", self.instructions_label)
         return case_section
 
     def _build_measurement_section(self) -> Any:
@@ -775,9 +793,8 @@ class PelvicXrayMeasurementsWidget(
             0,
         )
         row_index += 1
-        workflow_layout.addWidget(self._planning_panel(), row_index, 0)
-        row_index += 1
-        workflow_layout.addWidget(self._measurement_title_label("4: Post-Operative (THA)"), row_index, 0)
+        self.planning_panel = self._planning_panel()
+        workflow_layout.addWidget(self._measurement_title_label("3: Post-Operative (THA)"), row_index, 0)
         row_index += 1
         workflow_layout.addWidget(
             self._measurement_row_widget(
@@ -857,7 +874,7 @@ class PelvicXrayMeasurementsWidget(
             0,
         )
         row_index += 1
-        workflow_layout.addWidget(self._measurement_title_label("5: Points & Lines & Angles"), row_index, 0)
+        workflow_layout.addWidget(self._measurement_title_label("4: Points & Lines & Angles"), row_index, 0)
         row_index += 1
         workflow_layout.addWidget(
             self._counted_measurement_row_widget(
@@ -891,7 +908,7 @@ class PelvicXrayMeasurementsWidget(
             0,
         )
         row_index += 1
-        workflow_layout.addWidget(self._measurement_title_label("6: Contours"), row_index, 0)
+        workflow_layout.addWidget(self._measurement_title_label("5: Contours"), row_index, 0)
         row_index += 1
         for contour_button, contour_key in [
             (self.iliopectineal_line_button, MeasurementKey.ILIOPECTINEAL_LINE),
@@ -927,6 +944,32 @@ class PelvicXrayMeasurementsWidget(
         if key == MeasurementKey.BONE_FRAGMENT:
             self._retain_bone()
             return
+        if key in planning.LANDMARK_TOOLS:
+            kind, mode = planning.LANDMARK_TOOLS[key]
+            placement = self._placed_plan_anchor(kind, side)
+            if placement is None:
+                return
+            if self._measurement_is_active(key):
+                self._finish_plan_placement()
+                self.logic.reset_roles([role], self.current_image_node())
+                self.refresh_ui()
+                return
+            name = None
+            if mode == "head":
+                try:
+                    name = planning.head_label(self.reconstruction_head_name.text)
+                except ValueError as error:
+                    self._warn(str(error))
+                    return
+                self._planning_head_label = name
+            node, choice, *_ = placement
+            if planning.manual_landmark(node, choice, mode, name):
+                self._finish_plan_placement()
+                planning.clear_landmark(node, choice, mode, name)
+                self._set_case_dirty(True)
+                self.logic.update_all_derived_measurements(self.current_image_node())
+                self.refresh_ui()
+                return
         if str(key).startswith("template_"):
             self._selected_plan_kind = str(key).removeprefix("template_")
         self.logic.reset_roles([role], self.current_image_node())
@@ -939,7 +982,7 @@ class PelvicXrayMeasurementsWidget(
         layout = qt.QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        layout.addWidget(self._measurement_title_label("3: Planning"))
+        layout.addWidget(self._measurement_title_label("Planning"))
 
         self.import_overlay_button = qt.QPushButton("Import overlay pack…")
         self.import_overlay_button.connect("clicked(bool)", self._import_overlay_file)
@@ -953,7 +996,7 @@ class PelvicXrayMeasurementsWidget(
             "QPushButton:focus { border: 2px solid palette(highlight); }"
         )
         for key, button in self.planning_buttons.items():
-            if key == MeasurementKey.CUP_CENTER:
+            if key == MeasurementKey.CUP_CENTER or key in planning.LANDMARK_TOOLS:
                 continue
             if key in (MeasurementKey.BONE_FRAGMENT, MeasurementKey.TEMPLATE_STEM):
                 layout.addSpacing(3)
@@ -979,7 +1022,114 @@ class PelvicXrayMeasurementsWidget(
             extra = self._planning_controls(str(key))
             if extra is not None:
                 layout.addWidget(extra)
+        self.reconstruction_window = self._reconstruction_panel()
+        self.open_reconstruction = qt.QPushButton("AP Reconstruction…")
+        self.open_reconstruction.setStyleSheet("QPushButton { border: 1px solid #718da3; border-radius: 5px; padding: 6px; }")
+        self.open_reconstruction.connect("clicked(bool)", self._show_reconstruction)
+        layout.addWidget(self.open_reconstruction)
         return panel
+
+    def _show_reconstruction(self, _checked=False):
+        self.reconstruction_window.show()
+        self.reconstruction_window.raise_()
+        self.reconstruction_window.activateWindow()
+
+    def _reconstruction_panel(self):
+        panel = qt.QDialog(slicer.util.mainWindow(), qt.Qt.Tool)
+        panel.setObjectName("reconstructionWindow")
+        panel.setWindowTitle("AP Reconstruction")
+        panel.setModal(False)
+        panel.setMinimumWidth(325)
+        layout = qt.QVBoxLayout(panel)
+        self.reconstruction_side = self._measurement_title_label("Left hip")
+        layout.addWidget(self.reconstruction_side)
+        align_row = qt.QHBoxLayout()
+        self.reconstruction_align = {}
+        for kind, title in (("cup", "Cup to native head"), ("stem", "Stem to native shaft")):
+            button = qt.QPushButton(title)
+            button.connect("clicked(bool)", lambda _checked, item=kind: self._plan_edit("align", item))
+            align_row.addWidget(button)
+            self.reconstruction_align[kind] = button
+        layout.addLayout(align_row)
+        self.reconstruction_head = qt.QComboBox()
+        self.reconstruction_head.setAccessibleName("Stem head option")
+        self.reconstruction_head.connect("currentIndexChanged(int)", lambda i: self._plan_edit("head", "stem", self.reconstruction_head.itemData(i)))
+        head_row = qt.QHBoxLayout()
+        head_row.addWidget(qt.QLabel("Stem head option"))
+        head_row.addWidget(self.reconstruction_head, 1)
+        layout.addLayout(head_row)
+        self.reconstruction_reduce = qt.QCheckBox("Preview reduction of retained fragment")
+        self.reconstruction_reduce.connect("toggled(bool)", lambda checked: self._plan_edit("reduce", value=checked))
+        layout.addWidget(self.reconstruction_reduce)
+        self.reconstruction_summary = qt.QLabel()
+        self.reconstruction_summary.setWordWrap(True)
+        self.reconstruction_summary.setTextFormat(qt.Qt.PlainText)
+        layout.addWidget(self.reconstruction_summary)
+        self.reconstruction_details = ctk.ctkCollapsibleButton()
+        self.reconstruction_details.setText("More measurements")
+        self.reconstruction_details.collapsed = True
+        detail_layout = qt.QVBoxLayout(self.reconstruction_details)
+        self.reconstruction_detail_summary = qt.QLabel()
+        self.reconstruction_detail_summary.setTextFormat(qt.Qt.PlainText)
+        detail_layout.addWidget(self.reconstruction_detail_summary)
+        layout.addWidget(self.reconstruction_details)
+        manual = ctk.ctkCollapsibleButton()
+        manual.setText("Set or replace implant landmarks")
+        manual.collapsed = True
+        manual_layout = qt.QVBoxLayout(manual)
+        self.reconstruction_status = self._subtle_note_label("")
+        manual_layout.addWidget(self.reconstruction_status)
+        self.reconstruction_head_name = qt.QLineEdit()
+        self.reconstruction_head_name.setText("Standard")
+        self.reconstruction_head_name.setMaxLength(64)
+        self.reconstruction_head_name.setAccessibleName("Head option name for manual placement")
+        self.reconstruction_head_name.connect(
+            "textChanged(QString)", lambda _: self._sync_measurement_button_states(self.logic.latest_results))
+        for key in planning.LANDMARK_TOOLS:
+            manual_layout.addWidget(self._measurement_row_widget(self.planning_buttons[key], key))
+            if key == MeasurementKey.PLAN_STEM_HEAD:
+                manual_layout.addWidget(qt.QLabel("Head option name for manual placement"))
+                manual_layout.addWidget(self.reconstruction_head_name)
+        manual_layout.addWidget(self._subtle_note_label("Click an applied button again to clear that manual placement."))
+        layout.addWidget(manual)
+        return panel
+
+    def _sync_reconstruction_controls(self, results):
+        side = self.current_side_key()
+        current = results["sides"][side]
+        geometry = current.get("planning_geometry", {})
+        cup, stem = geometry.get("cup", {}), geometry.get("stem", {})
+        idle = not self.active_placement_measurement_key
+        has_case = self.current_image_node() is not None
+        self.open_reconstruction.setEnabled(has_case)
+        if not has_case:
+            self.reconstruction_window.hide()
+        self.reconstruction_side.setText(side.title() + " hip")
+        self.reconstruction_status.setText(" · ".join(
+            f"{title} {'ready' if present else 'needed'}"
+            for title, present in (("Cup", "cup" in cup), ("Stem axis", "axis" in stem), ("Head centre", "head" in stem))
+        ))
+        self.reconstruction_align["cup"].setEnabled(idle and "cup" in cup and current["femurHead"]["defined"])
+        self.reconstruction_align["stem"].setEnabled(idle and "axis" in stem and current["femoralShaftAxis"]["defined"])
+        self.reconstruction_head.blockSignals(True)
+        self.reconstruction_head.clear()
+        for label in stem.get("heads", []):
+            self.reconstruction_head.addItem(label, label)
+        self.reconstruction_head.setCurrentIndex(self.reconstruction_head.findData(stem.get("selected")))
+        self.reconstruction_head.setEnabled(idle and bool(stem.get("heads")))
+        self.reconstruction_head.blockSignals(False)
+        self.reconstruction_reduce.blockSignals(True)
+        self.reconstruction_reduce.setChecked(current.get("reduction_shift") is not None)
+        self.reconstruction_reduce.setEnabled(idle and current.get("reduction_available", False))
+        self.reconstruction_reduce.blockSignals(False)
+        lines = planning.planning_summary(current.get("reconstruction", {}), results.get("reconstruction_scale"),
+                                          results.get("reconstruction_balance")).splitlines()
+        main = ("Projected length change", "Global offset change", "Simulated LLD")
+        headline = [line for line in lines if line.startswith(main)]
+        details = [line for line in lines if not line.startswith(main)] if headline else []
+        self.reconstruction_summary.setText("\n".join(headline or lines))
+        self.reconstruction_detail_summary.setText("\n".join(details))
+        self.reconstruction_details.setVisible(bool(details))
 
     def _open_overlay_guide(self, _checked=False):
         guide = Path(MODULE_DIR) / "Resources" / "implant-overlays.html"
@@ -1098,9 +1248,14 @@ class PelvicXrayMeasurementsWidget(
                     field.blockSignals(False)
 
     def _planning_result_row(self, layout, row, key, label):
-        layout.addWidget(qt.QLabel(label), row, 0)
+        heading = qt.QLabel(label)
+        layout.addWidget(heading, row, 0)
+        if key in planning.CUT_HEIGHT_FIELDS:
+            self.cut_result_controls.append(heading)
         for col, side in enumerate(("right", "left"), 1):
             field = self.planning_values[side, key] = self._read_only_field()
+            if key in planning.CUT_HEIGHT_FIELDS:
+                self.cut_result_controls.append(field)
             if key == "inlay_wear":
                 field.setToolTip(planning.WEAR_HELP)
             layout.addWidget(field, row, col)
@@ -1108,7 +1263,12 @@ class PelvicXrayMeasurementsWidget(
     def _initialize_results_fields(self) -> None:
         """Instantiate the result display fields used by the results panel."""
 
+        self.cut_result_controls = []
         self.planning_values = {}
+        self.cpah_values = {side: self._read_only_field() for side in ("right", "left")}
+        for field in self.cpah_values.values():
+            field.setStyleSheet("QLineEdit { color: #d5c1ff; background: #302345; border: 1px solid #a486d6; font-weight: bold; border-radius: 4px; padding: 3px; }")
+            field.setToolTip("Coronal Plane Alignment of the Hip type (I–IX). Uses the native LCE and neck–shaft angles.")
         self.calibration_value = self._read_only_field()
         self.reference_value = self._read_only_field()
         self.left_extrusion_index_value = self._read_only_field()
@@ -1222,7 +1382,7 @@ class PelvicXrayMeasurementsWidget(
         results_layout.addWidget(self.left_cfi_value, 16, 2)
         results_layout.addWidget(qt.QLabel("LLD"), 17, 0)
         results_layout.addWidget(self.lld_value, 17, 1, 1, 2)
-        results_layout.addWidget(self._measurement_title_label("4: Post-Operative (THA)"), 18, 0, 1, 3)
+        results_layout.addWidget(self._measurement_title_label("3: Post-Operative (THA)"), 18, 0, 1, 3)
         results_layout.addWidget(postop_left_header, 19, 1)
         results_layout.addWidget(postop_right_header, 19, 2)
         results_layout.addWidget(qt.QLabel("Impl. Head Dia."), 20, 0)
@@ -1253,9 +1413,16 @@ class PelvicXrayMeasurementsWidget(
         results_layout.addWidget(qt.QLabel("Global Off."), 29, 0)
         results_layout.addWidget(self.right_postop_global_offset_value, 29, 1)
         results_layout.addWidget(self.left_postop_global_offset_value, 29, 2)
-        results_layout.addWidget(self._measurement_title_label("5: Points & Lines & Angles"), 30, 0, 1, 3)
+        results_layout.addWidget(self._measurement_title_label("4: Points & Lines & Angles"), 30, 0, 1, 3)
         results_layout.addWidget(self.other_results_container, 31, 0, 1, 3)
         results_layout.addWidget(self._subtle_note_label("su = scene units"), 32, 0, 1, 3)
+        cpah_label = qt.QLabel("CPAH type")
+        cpah_label.setStyleSheet("font-weight: bold;")
+        results_layout.addWidget(cpah_label, 33, 0)
+        for col, side in enumerate(("right", "left"), 1):
+            results_layout.addWidget(self.cpah_values[side], 33, col)
+        self._planning_result_row(results_layout, 34, "straight_cut_height", "Straight cut height")
+        self._planning_result_row(results_layout, 35, "stepped_cut_height", "Stepped cut height")
         results_layout.setColumnStretch(1, 1)
         results_layout.setColumnStretch(2, 1)
 
@@ -1468,26 +1635,13 @@ class PelvicXrayMeasurementsWidget(
 
         if image_node is None:
             return None
-        image_data = image_node.GetImageData() if hasattr(image_node, "GetImageData") else None
-        if image_data is not None and hasattr(image_data, "GetDimensions"):
-            dimensions = image_data.GetDimensions()
-            if dimensions and dimensions[0] > 1 and dimensions[1] > 1:
-                ijk_to_ras = vtk.vtkMatrix4x4()
-                image_node.GetIJKToRASMatrix(ijk_to_ras)
-                ijk_point = [
-                    max(1.0, 0.05 * float(dimensions[0] - 1)),
-                    max(1.0, 0.06 * float(dimensions[1] - 1)),
-                    0.5 * float(max(dimensions[2] - 1, 0)),
-                    1.0,
-                ]
-                ras_point = [0.0, 0.0, 0.0, 1.0]
-                ijk_to_ras.MultiplyPoint(ijk_point, ras_point)
-                return tuple(float(value) for value in ras_point[:3])
-
+        # Red's horizontal axis points towards patient left in the standard AP view.
+        # Leave space for the label, which extends to the right of the markup.
         bounds = [0.0] * 6
         image_node.GetRASBounds(bounds)
+        fraction = 0.30 if self.current_side_key() == SideKey.LEFT else 0.95
         return (
-            bounds[0] + 0.06 * (bounds[1] - bounds[0]),
+            bounds[0] + fraction * (bounds[1] - bounds[0]),
             bounds[3] - 0.06 * (bounds[3] - bounds[2]),
             0.5 * (bounds[4] + bounds[5]),
         )
@@ -1597,7 +1751,15 @@ class PelvicXrayMeasurementsWidget(
             SideKey.LEFT: (0.10, 0.42, 0.90),
             SideKey.RIGHT: (0.95, 0.45, 0.05),
         }
-        self._set_or_add_single_badge_point(node, self._active_side_badge_position(image_node))
+        # Move on a new case or side only. A manually dragged badge stays put on refresh.
+        context = (image_node.GetID() if image_node else None, side_key)
+        if context != getattr(self, "_badge_context", None) or node.GetNumberOfControlPoints() == 0:
+            self._badge_context = context
+            position = self._active_side_badge_position(image_node)
+            if position is not None and node.GetNumberOfControlPoints():
+                node.SetNthControlPointPositionWorld(0, *position)
+            else:
+                self._set_or_add_single_badge_point(node, position)
         if node.GetNumberOfControlPoints() > 0:
             node.SetNthControlPointLabel(0, f"ACTIVE SIDE: {side_label.upper()}")
         node.SetDisplayVisibility(image_node is not None)
@@ -2826,6 +2988,11 @@ class PelvicXrayMeasurementsWidget(
             return len(results.get("otherLines", [])) > 0
         if measurement_key == MeasurementKey.OTHER_ANGLE:
             return len(results.get("otherAngles", [])) > 0
+        if measurement_key in planning.LANDMARK_TOOLS:
+            kind, mode = planning.LANDMARK_TOOLS[measurement_key]
+            placement = self._placed_plan_anchor(kind, self.current_side_key())
+            return bool(placement and planning.manual_landmark(
+                placement[0], placement[1], mode, self.reconstruction_head_name.text.strip()))
         result_group = MEASUREMENT_RESULT_GROUPS.get(measurement_key)
         if result_group is None:
             return False
@@ -2931,6 +3098,7 @@ class PelvicXrayMeasurementsWidget(
         self._sync_ball_controls()
         self._sync_neck_axis_option_controls()
         self._sync_planning_controls()
+        self._sync_reconstruction_controls(self.logic.latest_results)
         self._sync_plan_view()
         self._sync_annotator_control()
         self._sync_comments_control()
@@ -2945,7 +3113,15 @@ class PelvicXrayMeasurementsWidget(
         """Refresh every read-only result field from the current calculated measurements."""
 
         for (side, key), field in self.planning_values.items():
-            field.setText(format_compact_length(results["sides"][side][key], self.logic.calibration_ball_present))
+            result = results["sides"][side][key]
+            if key in planning.CUT_HEIGHT_FIELDS and result["defined"]:
+                scale = results.get("reconstruction_scale")
+                value = result["rawValue"]
+                field.setText(f"{value * scale:.1f} mm" if scale else f"{value:.1f} su")
+            else:
+                field.setText(format_compact_length(result, self.logic.calibration_ball_present))
+        for side, field in self.cpah_values.items():
+            field.setText(results["sides"][side].get("cpah") or "—")
         self.calibration_value.setText(
             format_calibration_summary(results, self.logic.calibration_ball_diameter_mm)
         )
@@ -3151,6 +3327,11 @@ class PelvicXrayMeasurementsWidget(
             if key == MeasurementKey.BONE_FRAGMENT:
                 allowed = allowed and any(active_side_results[k + "_resection"]["defined"] for k in planning.CUT_ROLES)
                 reason = "Draw a neck cut on this side first."
+            if key in planning.LANDMARK_TOOLS:
+                kind, _ = planning.LANDMARK_TOOLS[key]
+                placement = self._placed_plan_anchor(kind, self.current_side_key())
+                allowed = bool(placement and placement[0].GetDisplayVisibility() and active_side_results.get("reduction_shift") is None)
+                reason = "Place and show this implant, then turn off the reduction preview before marking its landmarks."
             self._set_measurement_enabled(key, allowed, reason)
         self._set_measurement_enabled(MeasurementKey.IMPLANT_HEAD, True)
         self._set_measurement_enabled(MeasurementKey.INCLINATION_ANGLE, reference_ready, reference_tooltip)
@@ -3158,8 +3339,14 @@ class PelvicXrayMeasurementsWidget(
         self._set_measurement_enabled(MeasurementKey.NECK_AXIS, True)
         self._set_measurement_enabled(MeasurementKey.IMPLANT_NECK_AXIS, True)
         self._set_measurement_enabled(MeasurementKey.FEMORAL_OFFSET, shaft_ready, shaft_tooltip)
-        self._set_measurement_enabled(MeasurementKey.POSTOP_ACETABULAR_OFFSET, reference_ready, reference_tooltip)
-        self._set_measurement_enabled(MeasurementKey.POSTOP_FEMORAL_OFFSET, shaft_ready, shaft_tooltip)
+        for key, ready, dependency in (
+            (MeasurementKey.POSTOP_ACETABULAR_OFFSET, reference_ready, "the Reference Line"),
+            (MeasurementKey.POSTOP_FEMORAL_OFFSET, shaft_ready, "the active-side Femoral Shaft Axis"),
+        ):
+            missing = [] if implant_ready else ["the active-side Implant Head Center"]
+            if not ready:
+                missing.append(dependency)
+            self._set_measurement_enabled(key, not missing, self._dependency_tooltip(*missing) if missing else None)
         self._set_measurement_enabled(MeasurementKey.IMPLANT_ALIGNMENT, shaft_ready, shaft_tooltip)
         self._set_measurement_enabled(
             MeasurementKey.OTHER_POINT,
@@ -3193,6 +3380,7 @@ class PelvicXrayMeasurementsWidget(
         self._sync_other_measurement_limits(results)
         self._sync_measurement_enablement(results, active_side_results)
         self._sync_measurement_button_states(results)
+        self._sync_workspace()
 
     def _auto_point_model_path(self) -> str:
         return os.path.join(MODULE_DIR, "Resources", "AutoPlacement", "auto_point_model.json")
@@ -3387,6 +3575,13 @@ class PelvicXrayMeasurementsWidget(
                     logging.warning("Shaft morphology placement unavailable: %s", error)
                     skipped.append(key)
                     continue
+            if key in {"post_acetabular_offset", "post_femoral_offset"}:
+                guide = self._implant_offset_guide(side, key == "post_acetabular_offset")
+                if not guide:
+                    skipped.append(key)
+                    continue
+                role, points = guide
+                proposals[key][role] = points
             prepared = []
             invalid = False
             for base_role, predicted in proposals[key].items():
@@ -3691,8 +3886,13 @@ class PelvicXrayMeasurementsWidget(
         measurement rules remain centralized in the logic layer.
         """
 
+        if self.active_placement_queue:
+            self.active_femoral_shaft_contour_step_index = None
+            self._finish_plan_placement()
         self._selected_plan_kind = None
         self._plan_drag = None
+        self._clear_guide()
+        self.instructions_label.setText("Choose a measurement for the active side.")
         self.refresh_ui()
 
     def on_neck_axis_lock_to_center_toggled(self, checked: Any) -> None:
@@ -3772,6 +3972,9 @@ class PelvicXrayMeasurementsWidget(
         self.pending_auto_line_endpoints = {}
         self.last_export_summary = "Not saved yet."
         self.measurement_dependency_tooltips = {}
+        self._badge_context = self._guide_image_id = None
+        self._clear_guide()
+        self.instructions_label.setText("Open a radiograph to begin.")
         self.loaded_image_node = None
         self.image_selector_signature = None
         self.case_has_unsaved_changes = False
@@ -3954,6 +4157,8 @@ class PelvicXrayMeasurementsWidget(
                     pending_endpoints.pop(pending_role, None)
         if measurement_key and not str(measurement_key).startswith("template_"):
             self._selected_plan_kind = None
+        if measurement_key is not None:
+            self._select_guide(measurement_key)
         self.active_placement_name = workflow_name
         self.active_placement_measurement_key = measurement_key
         self.active_placement_side_key = side_key
@@ -4005,6 +4210,18 @@ class PelvicXrayMeasurementsWidget(
         current_step = self.active_placement_queue[0]
         if self.logic.node_is_complete(current_step["role"]):
             self.active_placement_queue.pop(0)
+            key = self.active_placement_measurement_key
+            if key in planning.LANDMARK_TOOLS:
+                draft = self.logic.get_node(current_step["role"])
+                self.logic._updating = True
+                try:
+                    self._capture_plan_landmarks(key, draft)
+                except ValueError as error:
+                    self._warn(str(error))
+                finally:
+                    draft.RemoveAllControlPoints()
+                    self.logic._updating = False
+                self.logic.update_all_derived_measurements(self.current_image_node())
             qt.QTimer.singleShot(0, self._activate_current_step)
 
 

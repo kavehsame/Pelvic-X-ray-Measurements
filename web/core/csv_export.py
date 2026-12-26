@@ -4,7 +4,7 @@ import csv
 import json
 from datetime import datetime, timezone
 import numpy as np
-from .planning import COMPONENTS, LENGTH_FIELDS
+from .planning import COMPONENTS, CUT_HEIGHT_DETAILS, CUT_HEIGHT_FIELDS, LENGTH_FIELDS, LANDMARK_TOOLS, TOOLS, planning_csv_values, balance_csv_values
 from .scene import vtkStringArray
 from .geometry import angle_deviation_from_perpendicular
 
@@ -129,12 +129,20 @@ def write_case_csv(path, controller, case_name, annotator):
             metadata(f"{family}_{side.title()}_UseSingleGuide", single, flag=True)
         for key, name in MEASUREMENTS.items():
             value, suffix = controller._numeric_results.get(f"pelvic_result_{side}_{key}", (None, ""))
+            if key in CUT_HEIGHT_FIELDS and value is not None:
+                units = controller._template_scale()
+                rows.append(dict(section="measurement", name=f"{side.title()}_{name}",
+                                 raw_value=value / units if units else value,
+                                 corrected_value_mm=value if units else "",
+                                 units="su -> mm" if units else "su", details=CUT_HEIGHT_DETAILS))
+                continue
             details = (
                 "Canal-calcar ratio (B/A): distal inner-canal width at 10 cm divided by proximal mid-LT guide-cap width."
                 if key == "ccr"
                 else "Projected head-to-shell centre distance on this film (inlay wear estimate)." if key == "inlay_wear" else ""
             )
             measurement(f"{side.title()}_{name}", value, suffix, corrected=True, details=details)
+        rows.extend(planning_csv_values(state.get(f"pelvic_reconstruction_{side}", {}), side, controller._template_scale()))
         shaft = controller.points_for_role(f"{side}_shaftAxis")
         for letter, guide in (("A", "shaftGuideProximal"), ("B", "shaftGuideDistal")):
             points = controller.points_for_role(f"{side}_{guide}")
@@ -205,9 +213,11 @@ def write_case_csv(path, controller, case_name, annotator):
                 "length" if kind == "line" else "°",
                 details=description,
             )
+    rows.extend(balance_csv_values(state.get("pelvic_reconstruction_balance", {}), controller._template_scale()))
+    draft_roles = {TOOLS[key][1] for key in LANDMARK_TOOLS}
     for row in coordinate_rows(controller.scene):
         role = row["role"]
-        if role == "activeSideBadge":
+        if role == "activeSideBadge" or role.partition("_")[2] in draft_roles:
             continue
         node = controller.node_for_role(role)
         names = vtkStringArray()

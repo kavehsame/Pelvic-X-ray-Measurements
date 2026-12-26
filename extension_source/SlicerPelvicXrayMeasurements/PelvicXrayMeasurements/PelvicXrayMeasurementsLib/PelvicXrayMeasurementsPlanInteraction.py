@@ -1,5 +1,6 @@
 """Direct manipulation of local AP templates and retained radiographic fragments in Slicer's red view."""
 
+import json
 from pathlib import Path
 from typing import NamedTuple
 
@@ -23,6 +24,71 @@ class _ScreenPlan(NamedTuple):
 
 
 class PlanInteractionMixin:
+    def _placed_plan_anchor(self, kind, side):
+        volume = self.current_image_node()
+        if volume is None:
+            return None
+        node = self._plan_node(planning.ROTATION_ROLES[kind])
+        points = self.logic._defined_points(node)
+        choice = planning.template_choice(kind, node.GetAttribute(planning.TEMPLATE_ATTRIBUTE), side, allow_missing=True)
+        scale = template_display.scale(volume, self.logic.latest_results["calibration"]["scaleFactor"])
+        if not points or not scale or not choice or choice["id"] not in planning.ITEMS:
+            return None
+        return node, choice, points[0], planning.plan_axes(node, *template_display.axes(volume)), scale
+
+    def _capture_plan_landmarks(self, key, draft):
+        side = self.current_side_key()
+        kind, mode = planning.LANDMARK_TOOLS[key]
+        placement = self._placed_plan_anchor(kind, side)
+        if placement is None:
+            raise ValueError("Place the implant template first.")
+        node, choice, anchor, axes, scale = placement
+        planning.save_landmarks(node, choice, mode, self.logic._defined_points(draft), anchor,
+                                planning.implant_frame(choice, side, *axes), scale,
+                                getattr(self, "_planning_head_label", None))
+
+    def _plan_edit(self, operation, kind=None, value=None, *, fine=False, rotate=False):
+        side = self.current_side_key()
+        volume = self.current_image_node()
+        if volume is None:
+            return False
+        if operation == "reduce":
+            target = self._plan_node("fragmentTarget")
+            target.SetAttribute(planning.REDUCE_FRAGMENT, "1" if value else "0")
+        else:
+            placement = self._placed_plan_anchor(kind, side)
+            if placement is None:
+                return False
+            node, choice, anchor, axes, scale = placement
+            if operation == "head":
+                if not value:
+                    return False
+                planning.save_landmarks(node, choice, "select", (), anchor, None, None, value)
+            else:
+                if operation == "align":
+                    head = self.logic._defined_points(self._plan_node("femurHeadCenter"))
+                    shaft = self.logic._defined_points(self._plan_node("shaftAxis"))
+                    pose = planning.align_pose(kind, node, anchor, choice, side, axes, scale, head, shaft)
+                elif operation == "nudge" and node.GetDisplayVisibility():
+                    pose = planning.nudge_pose(anchor, choice, value, image_right_direction(volume),
+                                               image_up_direction(volume), scale, fine, rotate)
+                else:
+                    return False
+                if pose is None:
+                    return False
+                location, choice = pose
+                self._selected_plan_kind = kind
+                self.logic._updating = True
+                try:
+                    node.SetAttribute(planning.TEMPLATE_ATTRIBUTE, json.dumps(choice))
+                    self._set_plan_points(node, [location])
+                finally:
+                    self.logic._updating = False
+        self._set_case_dirty(True)
+        self.logic.update_all_derived_measurements(volume)
+        self.refresh_ui()
+        return True
+
     def _plan_node(self, base):
         return self.logic.get_node(self.logic.side_role(base, self.current_side_key()))
 
@@ -89,6 +155,7 @@ class PlanInteractionMixin:
         self._set_plan_points(target, [])
         target.SetAttribute(planning.FRAGMENT_ANGLE, None)
         target.SetAttribute(planning.VIEW_AXES, None)
+        target.SetAttribute(planning.REDUCE_FRAGMENT, None)
         self._set_plan_points(boundary, [])
         if reset:
             message = "Fragment reset. Click Retained Bone Fragment Placement to select it again."
@@ -190,6 +257,7 @@ class PlanInteractionMixin:
                     "RightButtonPressEvent",
                     "RightButtonReleaseEvent",
                     "LeaveEvent",
+                    "KeyPressEvent",
                 )
             }
             node = sw.mrmlSliceNode()
@@ -207,6 +275,8 @@ class PlanInteractionMixin:
     def _plan_screen(self, kind):
         volume = self.current_image_node()
         side = self.current_side_key()
+        if kind in ("stem", "fragment") and self.logic.latest_results["sides"][side].get("reduction_shift") is not None:
+            return None
         base = planning.ROTATION_ROLES[kind]
         node = self._plan_node(base)
         if not node.GetNumberOfDefinedControlPoints() or not node.GetDisplayVisibility():
@@ -291,6 +361,7 @@ class PlanInteractionMixin:
     def _hit_plan(self, at):
         side = self.current_side_key()
         selected = getattr(self, "_selected_plan_kind", None)
+        reduced = self.logic.latest_results["sides"][side].get("reduction_shift") is not None
         if not getattr(self.logic, "_fragment_hit_plans", {}).get(side) and not any(
             self._plan_node("planning" + k.title() + "Anchor").GetNumberOfDefinedControlPoints()
             for k in planning.COMPONENTS
@@ -305,6 +376,8 @@ class PlanInteractionMixin:
                 if not info.node.GetLocked() and np.array_equal(np.rint(info.center), at):
                     return ("move", selected, info.pivot - self._world(at))
         anchor_roles = {self.logic.side_role(base, side): kind for kind, base in planning.ROTATION_ROLES.items()}
+        if reduced:
+            anchor_roles = {role: kind for role, kind in anchor_roles.items() if kind == "cup"}
         nearest = None
         distance_limit = 7.0
         for role, node_id in tuple(self.logic._node_cache.items()):
@@ -331,7 +404,7 @@ class PlanInteractionMixin:
                 if hit:
                     return ("move", kind, info.pivot - self._world(at))
         plan = getattr(self.logic, "_fragment_hit_plans", {}).get(side)
-        if plan:
+        if plan and not reduced:
             volume = self.current_image_node()
             m = vtk.vtkMatrix4x4()
             volume.GetRASToIJKMatrix(m)
@@ -350,6 +423,13 @@ class PlanInteractionMixin:
 
         def consume():
             caller.GetCommand(self._plan_view[3][event]).SetAbortFlag(1)
+
+        if event == "KeyPressEvent":
+            kind = getattr(self, "_selected_plan_kind", None)
+            if (kind in planning.COMPONENTS and not self.active_placement_measurement_key and not caller.GetControlKey()
+                    and self._plan_edit("nudge", kind, caller.GetKeySym(), fine=caller.GetShiftKey(), rotate=caller.GetAltKey())):
+                consume()
+            return
 
         if (
             getattr(self.logic, "_tracing_fragment_side", None) == self.current_side_key()
