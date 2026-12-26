@@ -87,12 +87,31 @@ def main():
     assert widget.logic.get_node("lldRightParallel").GetNumberOfDefinedControlPoints() == 2
     print("PASS: ten morphology controls and bilateral LLD constructions", flush=True)
 
-    widget.logic.set_measurement_visible(MeasurementKey.FEMUR_HEAD, False, "left")
-    widget.logic.update_all_derived_measurements(volume)
+    # Exercise the actual visibility control and a subsequent scene-driven refresh.
+    assert widget.manual_button.text == "User Manual" and widget.shortcuts_button.text == "Shortcuts"
+    keys = {key: action for rows in widget._keys.values() for key, action, _ in rows}
+    assert keys["S"] == "export-all" and keys["Shift+S"] == "top-export"
+    assert keys["C"] == "tool-calibration" and keys["R"] == "tool-reference"
+    assert keys["Left"] == "case-prev" and keys["Right"] == "case-next"
+    for controls in widget.measurement_visibility_checks.values():
+        assert all(eye.inherits("QToolButton") and not eye.icon.isNull() for eye in controls)
+    head = widget.measurement_visibility_checks[MeasurementKey.FEMUR_HEAD][0]
+    head.click()
+    events()
+    assert head.checked and "Show " in head.toolTip
     assert not widget.logic.get_node("left_femurHeadCircle").GetDisplayVisibility()
     widget.logic.set_measurement_visible(MeasurementKey.FEMUR_HEAD, True, "left")
     widget.logic.update_all_derived_measurements(volume)
+    widget.refresh_ui()
+    assert not head.checked and "Hide " in head.toolTip
     assert widget.logic.get_node("left_femurHeadCircle").GetDisplayVisibility()
+    shaft = widget.measurement_visibility_checks[MeasurementKey.SHAFT_AXIS]
+    assert len(shaft) == 2
+    shaft[0].click()
+    assert all(eye.checked for eye in shaft)
+    shaft[1].click()
+    assert not any(eye.checked for eye in shaft)
+    print("PASS: shortcut guide, visibility controls, head circle and shared shaft-axis state", flush=True)
 
     widget.on_femoral_shaft_contour_clicked()
     for index in range(4):

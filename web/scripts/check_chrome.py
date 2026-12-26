@@ -132,9 +132,14 @@ class Chrome:
         self.mouse_at("mouseReleased", x, y)
         self.wait("!busy", "placement update")
 
+    def press(self, key, *, modifiers=0, repeat=False):
+        code = "Key" + key.upper() if len(key) == 1 else key
+        event = dict(key=key, code=code, modifiers=modifiers)
+        self.call("Input.dispatchKeyEvent", type="rawKeyDown", autoRepeat=repeat, **event)
+        self.call("Input.dispatchKeyEvent", type="keyUp", **event)
+
     def finish(self):
-        self.call("Input.dispatchKeyEvent", type="keyDown", key="Escape", code="Escape")
-        self.call("Input.dispatchKeyEvent", type="keyUp", key="Escape", code="Escape")
+        self.press("Escape")
         self.wait("!busy")
 
     def annotate(self, tool, points):
@@ -274,6 +279,32 @@ def collect_folder(browser, folder, target):
     return set(files)
 
 
+def check_shortcuts(b):
+    b.click("#shortcuts-button")
+    assert b.js("""$('manual-button').nextElementSibling === $('shortcuts-button')
+        && $('shortcuts').open && document.querySelectorAll('.shortcut-row').length === 10
+        && Array.from(shortcutTargets.values()).every(id => $(id).hasAttribute('aria-keyshortcuts'))""")
+    b.press("ArrowRight")
+    b.press("s")
+    assert b.js("caseIndex===0 && $('shortcuts').open && $('annotator-error').hidden")
+    b.click("#shortcuts [data-close]")
+    for field in ("annotator", "comments", "ball", "case-number", "count-line"):
+        b.js(f"$('{field}').focus()")
+        b.press("c")
+        b.press("s")
+        b.press("ArrowRight")
+        assert b.js("caseIndex===0 && !snap.active_role && $('annotator-error').hidden")
+    b.js("viewer.canvas.focus()")
+    b.press("r", repeat=True)
+    b.press("c", modifiers=2)
+    b.press("a")
+    assert b.js("!busy && !snap.active_role && !$('auto-dialog').open")
+    b.press("ArrowRight")
+    b.wait("!busy && caseIndex===1")
+    b.press("ArrowLeft")
+    b.wait("!busy && caseIndex===0")
+
+
 def check_replaced_scene(b, run_dir, first, second):
     """Reuse the active scene after overwriting it, without closing the tab."""
     def edit_note(note):
@@ -281,7 +312,11 @@ def check_replaced_scene(b, run_dir, first, second):
              "$('comments').dispatchEvent(new Event('input',{bubbles:true}))")
 
     def replace(selector):
-        b.click(selector)
+        if selector == "#top-export":
+            b.js("viewer.canvas.focus()")
+            b.press("S", modifiers=8)
+        else:
+            b.click(selector)
         b.wait("$('decision-dialog').open", "existing export")
         assert b.js("$('decision-actions').children[1].textContent==='Replace'")
         b.click("#decision-actions button:nth-child(2)")
@@ -469,13 +504,14 @@ def main():
                 zoom = b.js("viewer.zoom")
                 b.click("#zoom-in")
                 assert b.js("viewer.zoom") > zoom
-                b.click("#fit")
+                b.press("f")
                 assert abs(b.js("viewer.zoom") - zoom) < 0.00001
+                check_shortcuts(b)
                 checked(
-                    "Local PNG selection, rotate, mirror, fit, zoom and disabled prerequisites."
+                    "Rotate, mirror, fit, zoom, navigation, shortcuts, focus guards and disabled prerequisites."
                 )
 
-                b.click("#tool-reference")
+                b.press("r")
                 b.wait("snap.active_role==='referenceLine' && !busy")
                 b.point(280, 335)
                 b.js(
@@ -589,7 +625,7 @@ def main():
                     "Space, Ctrl, middle button and the Pan toggle preserve the active reference and its first endpoint."
                 )
 
-                b.click("#tool-calibration")
+                b.press("c")
                 b.wait("snap.active_role==='calibrationPoints' && !busy")
                 b.point(150, 150)
                 assert b.js(
@@ -670,12 +706,17 @@ def main():
                 checked(
                     "Fitted circle and displayed diameter update during mouse-down. Escape discards preview and a quick release commits the final point."
                 )
+                assert b.js("document.querySelectorAll('button.visibility').length===tools.size")
                 b.click("#hide-femur_head")
-                b.wait(
-                    "!busy && !snap.markups.some(m=>m.role==='left_femurHeadCircle')"
-                )
+                b.wait("!busy && !snap.markups.some(m=>m.role==='left_femurHeadCircle')")
+                assert b.js("""$('hide-femur_head').getAttribute('aria-pressed')==='false'
+                    && $('hide-femur_head').lastElementChild.getBoundingClientRect().width > 0
+                    && $('hide-femur_head').firstElementChild.getBoundingClientRect().width === 0""")
                 b.click("#hide-femur_head")
                 b.wait("!busy && snap.markups.some(m=>m.role==='left_femurHeadCircle')")
+                assert b.js("""$('hide-femur_head').getAttribute('aria-pressed')==='true'
+                    && $('hide-femur_head').firstElementChild.getBoundingClientRect().width > 0
+                    && $('hide-femur_head').lastElementChild.getBoundingClientRect().width === 0""")
                 b.annotate(
                     "shaft_axis", [(615, 475), (685, 475), (617, 690), (682, 690)]
                 )
@@ -696,7 +737,7 @@ def main():
                 )
                 b.point(695, 230)
                 checked(
-                    "Live points and fitted circles, Hide, two-guide axis, ten shaft morphology points and LCE redraw."
+                    "Live points and fitted circles, visibility icons, two-guide axis, ten shaft morphology points and LCE redraw."
                 )
 
                 b.click("#tool-shaft_contour")
@@ -724,7 +765,8 @@ def main():
                     "Four sequential shaft contours and a reference-locked custom angle."
                 )
 
-                b.click("#auto-place")
+                b.js("viewer.canvas.focus()")
+                b.press("a")
                 b.wait("document.querySelector('#auto-dialog').open && !busy")
                 b.js(
                     "document.querySelectorAll('#auto-features input').forEach(x=>x.checked=x.value==='neck_axis')"
@@ -740,7 +782,8 @@ def main():
                 assert b.js("$('tool-post_acetabular_offset').disabled && $('tool-post_femoral_offset').disabled")
                 b.annotate("reference", [(443, 322), (826, 322)])
                 b.annotate("implant_head", [(300, 260), (355, 205), (410, 260)])
-                b.click("#auto-place")
+                b.js("viewer.canvas.focus()")
+                b.press("a")
                 b.wait("document.querySelector('#auto-dialog').open && !busy")
                 b.js(
                     "document.querySelectorAll('#auto-features input').forEach(x=>x.checked=x.value==='implant_neck_axis')"
@@ -777,7 +820,8 @@ def main():
                 b.wait("!!outputHandle && !busy")
                 b.annotate("other_point", [(500, 887)])
                 mark = b.js("snap.markups.find(m=>m.role==='otherPoint_1')")
-                b.click('[data-export="all"]:not([data-advance])')
+                b.js("viewer.canvas.focus()")
+                b.press("s")
                 b.wait(
                     "!busy && document.querySelector('#instruction').textContent.startsWith('Saved to')",
                     "local export",
