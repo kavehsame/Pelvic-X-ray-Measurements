@@ -3,7 +3,7 @@
   "tests": [
     "Low-resolution PNG is rendered at 2,048 pixels on its long edge with crisp annotation colours; source pixels and landmarks are unchanged.",
     "The translucent PNG summary is centred at the bottom.",
-    "Both wall contours follow the roof in the UI; bilateral placement, finish, distinct colours and Hide work.",
+    "Both wall contours follow the roof in the UI; bilateral placement, finish, distinct colours and the eye controls work.",
     "The dashed contour continuation and preceding segment match the complete provisional curve, leave saved points unchanged and keep line previews straight.",
     "The morphology help image opens at a readable width and remains inside the viewport.",
     "Nearby points focus without flicker, coincident points cycle through their labels and a drag moves only the chosen point from its original position.",
@@ -14,5 +14,5 @@
     "The jump field below the case count accepts Enter and Go, jumps directly to cases 500 and 1,000, rejects invalid numbers and restores unsaved work on return."
   ],
   "patient_data_used": false,
-  "run": "presentation_eentn8g3"
+  "run": "presentation_or4i46c0"
 }
