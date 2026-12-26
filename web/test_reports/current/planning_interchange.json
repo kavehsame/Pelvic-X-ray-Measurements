@@ -8,7 +8,11 @@
     "left_resectionStepped",
     "left_fragmentTarget",
     "left_planningCupAnchorOutline",
+    "left_plannedCupCentre",
+    "left_plannedCupOpening",
     "left_planningStemAnchorOutline",
+    "left_plannedStemHead",
+    "left_plannedStemAxis",
     "left_fragmentBoundary"
   ],
   "sampled_pixels": 5,
