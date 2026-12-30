@@ -12,6 +12,7 @@
 - [Agent handover](agent-handover.md): architecture, data contracts, invariants, commands and release continuity.
 - [Publishing](publishing.md): GitHub Releases, GitHub Pages and the separate Slicer catalogue process.
 - [Restricted networks](network-access.md): startup errors and information for IT support.
+- [Version 1.8.4 release notes](releases/v1.8.4.md).
 - [Version 1.8.3 release notes](releases/v1.8.3.md).
 - [Version 1.8.2 release notes](releases/v1.8.2.md).
 - [Version 1.8.1 release notes](releases/v1.8.1.md).

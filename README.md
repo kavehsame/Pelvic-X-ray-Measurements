@@ -12,7 +12,7 @@ for diagnosis, treatment planning or other clinical decision-making.
 · [User manuals](docs/README.md)
 · [Software checks](https://kavehsame.github.io/Pelvic-X-ray-Measurements/tests/)
 
-[What changed in 1.8.3](docs/releases/v1.8.3.md)
+[What changed in 1.8.4](docs/releases/v1.8.4.md)
 
 ## Placement guide and optional Planning
 
@@ -80,12 +80,12 @@ The source retains one selected run for each edition:
 - [Slicer unit tests and full CSV replay](extension_source/SlicerPelvicXrayMeasurements/test_reports/current/index.html).
 - [Web unit tests and Chrome workflow replay](web/test_reports/current/index.html).
 
-The release check covers 118 Slicer unit tests, 76 web unit tests, all 413 rows of
+The release check covers 118 Slicer unit tests, 79 web unit tests, all 413 rows of
 the native synthetic CSV replay, 19 Chrome workflow groups and 11 component-download
 scenarios. The presentation checks cover implant and fragment placement, implant captions on the exported PNG, inlay wear and the offline implant guide. A separate cross-edition replay checks Planning landmarks, template vertices and measurements after reordering a CSV.
 The web measurement replay compares 58 measurements and 81 numeric values with a fixed reference.
 Interactive checks include multi-guide placement, shaft morphology, four shaft
-contours, shared landmarks, Smart Point Placement, keyboard shortcuts, overlay visibility, export and resume after replacing a saved scene.
+contours, shared landmarks, Smart Point Placement, custom shortcuts, side selection during navigation, overlay visibility, export and resume after replacing a saved scene.
 
 These tests establish software behaviour on the tested configuration, not clinical
 accuracy. A validation study is being performed to compare the tool with established

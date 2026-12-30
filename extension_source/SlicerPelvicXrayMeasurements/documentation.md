@@ -7,6 +7,11 @@ software. Completed clinical validation is not claimed.
 
 ## Version changelog
 
+### V1.8.4
+
+- Keep the selected anatomical side when moving between images, including after export.
+- Open **Shortcuts → Custom tools** to assign or clear keys. The ten built-in shortcuts stay locked.
+
 ### V1.8.3
 
 - Use the eye beside a measurement to hide or show its overlay. Both Femoral Shaft Axis rows now show the same state.
@@ -150,6 +155,8 @@ The **Enable Planning** checkbox is near the top of the module. Leave it uncheck
 12. Add optional case comments in the `Export and Save` section if needed.
 13. Use `Export All`, `Export All / Load Next Image`, or the more targeted export buttons as appropriate.
 
+The top bar and the side selector stay in sync as the folder advances, including after export. Check the image marker before placing points. Changing side does not move earlier points.
+
 ## Keyboard shortcuts
 
 Choose **Shortcuts** beside **User Manual** to see the keys. Each shortcut uses the same action as its button. A disabled tool stays unavailable. Pressing a measurement key again can restart that measurement.
@@ -160,6 +167,10 @@ Choose **Shortcuts** beside **User Manual** to see the keys. Each shortcut uses 
 - **C** starts **Calibration Ball**. **R** starts **Reference Line**.
 - **H** starts **Femur Head**. **I** starts **Implant Head Center**.
 - **A** opens the **Auto-place points** checklist when the required landmarks are ready.
+
+Open **Shortcuts → Custom tools**. Search for a tool and choose a free letter or **Shift** plus a letter. For example, assign **B** to **Sharp Angle**. Choose **Unassigned** to free the key. The ten built-in shortcuts are locked. Keys already in use are omitted from the other lists.
+
+Both **Femoral Shaft Axis** buttons share one shortcut. The pre-operative and post-operative offsets have separate entries. Planning shortcuts appear and work only while Planning is enabled. Disabled buttons keep their prerequisites. A repeated key press has the same effect as pressing the tool button again. Assignments are saved in the local Slicer settings and stay separate from images and exports.
 
 Shortcuts pause while you type, edit a number, choose from a list or use a dialog. In Planning, the arrow keys move the selected implant in the image. Press **Esc** to release it before using the arrows to change images.
 

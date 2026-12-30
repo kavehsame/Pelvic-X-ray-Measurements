@@ -22,7 +22,7 @@ results do not enter the downloadable Slicer or web bundles.
 - **Slicer:** 118 unit tests; a full CSV replay matching 413 reference rows; Smart
   Point Placement; live multi-guide axes, morphology, bilateral leg-length lines,
   circle visibility and advancement through four shaft contours.
-- **Web:** 76 unit tests covering import, image frames, editing regressions and
+- **Web:** 79 unit tests covering import, image frames, editing regressions and
   component packaging; a core measurement replay; and 19 Chrome workflow groups that exercise the built
   app, including offline operation, export, resume and compressed image decoding.
 - **Startup:** 11 browser scenarios covering blocked binary routes, temporary and

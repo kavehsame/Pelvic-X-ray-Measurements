@@ -127,6 +127,7 @@ class WorkspaceMixin:
         self._sync_workspace()
 
     def _toggle_planning(self, enabled):
+        self._shortcut_focus()
         # Account for the native scrollbar and button font on each platform.
         fit = self.planning_panel.minimumSizeHint.width() + 42
         self._guide_rail.setMinimumWidth(max(346, fit) if enabled else 280)

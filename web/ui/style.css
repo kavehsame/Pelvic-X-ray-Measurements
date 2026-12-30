@@ -183,7 +183,24 @@ dialog::backdrop { background: #040809b0; }
 .dialog-heading h2 { font-size: 16px; }
 .dialog-content { padding: 12px 15px; }
 .dialog-content .hint { margin: 6px 0 10px; }
-#shortcuts .dialog-heading { position: sticky; top: 0; background: var(--panel); }
+#shortcuts[open] { display: flex; flex-direction: column; width: min(520px, calc(100% - 24px)); }
+#shortcuts .dialog-content { overflow-y: auto; }
+#shortcuts .shortcut-nav { display: flex; flex: none; margin: 14px 15px 0; }
+#shortcuts .shortcut-nav button { flex: 1; min-height: 34px; }
+#shortcuts #custom-keys:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+#key-tools { overflow-y: auto; margin: 0 -7px; padding: 0 7px; }
+#key-search { width: 100%; flex: none; }
+#key-status { color: var(--subtle); font-size: 12px; padding: 7px 0; }
+#key-tools h3 { font-size: 13px; color: var(--accent); margin: 15px 0 4px; }
+#key-tools section:first-child h3 { margin-top: 4px; }
+#key-tools label { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 42px; padding: 4px 0; border-bottom: 1px solid var(--rule); color: var(--ink); }
+#key-tools select { width: 124px; flex: none; background: var(--control); color: var(--ink);
+  border: 1px solid var(--rule-strong); border-radius: 6px; padding: 5px 7px; font-size: 13px; }
+#key-tools select.assigned { color: var(--accent); border-color: #467f78; }
+@media (max-height: 480px) {
+  #shortcuts #custom-keys:not([hidden]) { display: block; }
+}
 #shortcut-list h3 { margin: 3px 0 6px; color: var(--accent); font-size: 13px; }
 #shortcut-list section { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 33px; }

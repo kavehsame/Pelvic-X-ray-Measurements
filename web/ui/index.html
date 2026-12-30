@@ -191,10 +191,21 @@
       <h2 id="shortcuts-title">Keyboard shortcuts</h2>
       <button type="button" data-close class="quiet">Close</button>
     </header>
-    <div class="dialog-content">
+    <div class="shortcut-nav segmented" role="group" aria-label="Shortcut settings">
+      <button type="button" id="keys-fixed" aria-pressed="true" aria-controls="fixed-keys">Built-in · Locked</button>
+      <button type="button" id="keys-custom" aria-pressed="false" aria-controls="custom-keys">Custom tools</button>
+    </div>
+    <div id="fixed-keys" class="dialog-content">
       <div id="shortcut-list"></div>
-      <p class="hint">Shortcuts pause while you type, choose an option or use a dialog. Each key works like its button.</p>
+      <p class="hint">Shortcuts pause during text entry and in dialogs. Each key works like its button.</p>
       <p class="hint" id="planning-keys">With an implant selected in the image, the arrows move it. Press <kbd>Esc</kbd> to release it before changing images.</p>
+    </div>
+    <div id="custom-keys" class="dialog-content" hidden>
+      <p class="hint">Choose a free letter or Shift + letter. Select Unassigned to clear a key. Both Femoral Shaft Axis buttons share one shortcut.</p>
+      <input type="search" id="key-search" aria-label="Filter tools" placeholder="Find a tool">
+      <div id="key-status" role="status"></div>
+      <div id="key-tools"></div>
+      <p class="hint" id="no-key-tools" hidden>No matching tools.</p>
     </div>
   </dialog>
   <dialog id="decision-dialog">

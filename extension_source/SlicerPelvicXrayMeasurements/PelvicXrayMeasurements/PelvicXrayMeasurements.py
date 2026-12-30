@@ -1078,7 +1078,7 @@ class PelvicXrayMeasurementsWidget(
         self.reconstruction_detail_summary.setTextFormat(qt.Qt.PlainText)
         detail_layout.addWidget(self.reconstruction_detail_summary)
         layout.addWidget(self.reconstruction_details)
-        manual = ctk.ctkCollapsibleButton()
+        manual = self.reconstruction_manual = ctk.ctkCollapsibleButton()
         manual.setText("Set or replace implant landmarks")
         manual.collapsed = True
         manual_layout = qt.QVBoxLayout(manual)
@@ -3945,6 +3945,10 @@ class PelvicXrayMeasurementsWidget(
         and cached widgets from referencing nodes that are about to disappear.
         """
 
+        # A slice update can arrive while Clear removes the old implant
+        # nodes. Reconnect on the next image, retaining only the UI side.
+        self._selected_plan_kind = None
+        self._detach_plan_view()
         if not self.case_transition_in_progress:
             self.external_scene_load_in_progress = True
         if self.logic is not None:

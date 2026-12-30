@@ -1,0 +1,51 @@
+{
+  "Pre-operative": [
+    ["tool-shaft_axis", "shaftAxis", "Femoral Shaft Axis"],
+    ["tool-neck_axis", "neckAxis", "Femoral Neck Axis"],
+    ["tool-tonnis", "tonnisAngle", "Acetabular Index (Tönnis)"],
+    ["tool-sharp", "sharpAngle", "Sharp Angle"],
+    ["tool-lce", "lceAngle", "LCE Angle"],
+    ["tool-acetabular_offset", "acetabularOffset", "Acetabular Offset"],
+    ["tool-femoral_offset", "femoralOffset", "Femoral Offset"],
+    ["tool-extrusion", "extrusionIndex", "Femoral Head Extrusion Index"],
+    ["tool-morphology", "femurShaftMorphology", "Femur Shaft Morphology"],
+    ["tool-lld", "lld", "Leg Length Discrepancy"]
+  ],
+  "Post-operative": [
+    ["tool-cup_center", "cup_center", "Cup Center"],
+    ["tool-inclination", "inclinationAngle", "Acetabular Inclination Angle (Free Hand)"],
+    ["tool-cup_opening", "cupOpeningEllipseFit", "Cup Opening Ellipse Fit"],
+    ["tool-implant_neck", "implantNeckAxis", "Implant Neck Axis"],
+    ["tool-stem_alignment", "implantAlignment", "Stem Alignment"],
+    ["tool-post_acetabular_offset", "postOpAcetabularOffset", "Acetabular Offset"],
+    ["tool-post_femoral_offset", "postOpFemoralOffset", "Femoral Offset"]
+  ],
+  "Points, lines and angles": [
+    ["tool-other_point", "otherPoint", "Point"],
+    ["tool-other_line", "otherLine", "Line"],
+    ["tool-other_angle", "otherAngle", "Angle"]
+  ],
+  "Contours": [
+    ["tool-iliopectineal", "iliopectinealLine", "Iliopectineal Line"],
+    ["tool-ilioischial", "ilioischialLine", "Ilioischial Line"],
+    ["tool-shenton", "shentonLine", "Shenton Line"],
+    ["tool-sourcil", "acetabularRoofSourcil", "Acetabular Roof (Sourcil)"],
+    ["tool-anterior_wall", "anteriorAcetabularWall", "Anterior Acetabular Wall"],
+    ["tool-posterior_wall", "posteriorAcetabularWall", "Posterior Acetabular Wall"],
+    ["tool-linea_terminalis", "lineaTerminalis", "Linea Terminalis"],
+    ["tool-shaft_contour", "femoralShaftContour", "Femoral Shaft"]
+  ],
+  "Planning": [
+    ["tool-straight_resection", "straight_resection", "Straight Neck Resection"],
+    ["tool-stepped_resection", "stepped_resection", "Stepped Neck Resection"],
+    ["tool-cut_height_landmark", "cut_height_landmark", "Lesser Trochanter Tip for Cut Height"],
+    ["tool-bone_fragment", "bone_fragment", "Retained Bone Fragment Placement"],
+    ["trace-fragment-manually", "fragment_manual_button", "Trace manually"],
+    ["tool-template_cup", "template_cup", "Place Cup Template"],
+    ["tool-template_stem", "template_stem", "Place Stem Template"],
+    ["open-reconstruction", "open_reconstruction", "AP Reconstruction…"],
+    ["tool-plan_cup_landmarks", "plan_cup_landmarks", "Set Cup Centre and Opening"],
+    ["tool-plan_stem_axis", "plan_stem_axis", "Set Stem Body Axis"],
+    ["tool-plan_stem_head", "plan_stem_head", "Set Stem Head Centre"]
+  ]
+}

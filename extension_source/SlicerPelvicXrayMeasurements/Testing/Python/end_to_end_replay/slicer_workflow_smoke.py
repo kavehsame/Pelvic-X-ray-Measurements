@@ -93,6 +93,13 @@ def main():
     assert keys["S"] == "export-all" and keys["Shift+S"] == "top-export"
     assert keys["C"] == "tool-calibration" and keys["R"] == "tool-reference"
     assert keys["Left"] == "case-prev" and keys["Right"] == "case-next"
+    assert len(keys) == 10 and set(keys).isdisjoint(widget._assignable)
+    assert "B" in widget._assignable and "Shift+B" in widget._assignable
+    actions = [action for rows in widget._tool_groups.values() for action, _, _ in rows]
+    assert len(actions) == len(set(actions)) == 39
+    for action in actions:
+        assert widget._key_actions[action].inherits("QPushButton"), action
+    assert widget._key_actions["tool-shaft_axis"] is widget.shaft_axis_button
     for controls in widget.measurement_visibility_checks.values():
         assert all(eye.inherits("QToolButton") and not eye.icon.isNull() for eye in controls)
     head = widget.measurement_visibility_checks[MeasurementKey.FEMUR_HEAD][0]

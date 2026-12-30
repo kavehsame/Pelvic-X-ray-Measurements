@@ -30,6 +30,10 @@ from the image-processing workflow. GitHub states that Pages records visitor IP
 addresses for security purposes. See [GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 The project does not include analytics, advertising or an image-upload endpoint.
 
+## Keyboard preferences
+
+Custom shortcuts are stored locally in the browser profile for this site or in Slicer settings. They contain only tool identifiers and key names. People sharing the same profile also share these preferences. Clearing the site data removes web shortcuts. If browser storage is blocked, new assignments last only for the open tab.
+
 ## Saving and closing
 
 Exports are written to the chosen output folder where the browser supports that
