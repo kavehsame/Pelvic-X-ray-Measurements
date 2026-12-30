@@ -274,6 +274,7 @@ def main():
         "help": read_help(),
         "placement": json.loads((PLACEMENT / "tools.json").read_bytes()),
         "shortcuts": json.loads((PLACEMENT.parent / "shortcuts.json").read_bytes()),
+        "shortcutTools": json.loads((PLACEMENT.parent / "tool-shortcuts.json").read_bytes()),
         "eyes": [(PLACEMENT.parent / "Icons" / name).read_text(encoding="utf-8")
                  for name in ("eye.svg", "eye-off.svg")],
         "overlayGuide": overlay_guide.decode("utf-8"),

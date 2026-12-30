@@ -184,9 +184,7 @@ click("start", async () => {
   try {
     config = await checkedRuntime();
     renderControls(config);
-    for (const [key, id] of shortcutTargets) {
-      $(id).setAttribute("aria-keyshortcuts", key);
-    }
+    applyShortcuts();
     $("quick-actions").hidden = false;
     $("planning-pane").hidden = !planningEnabled;
     $("workspace").classList.toggle("with-planning", planningEnabled);
@@ -1070,8 +1068,116 @@ for (const [title, rows] of Object.entries(APP_CONFIG.shortcuts)) {
     cap.setAttribute("aria-label", key);
   }
 }
+// Store only tool IDs and key names. Never load a target from the preferences.
+const lockedShortcuts = new Map(shortcutTargets);
+const shortcutStore = "pxm.tool-shortcuts.v1";
+const toolGroups = Object.entries(APP_CONFIG.shortcutTools);
+const planningShortcuts = new Set(APP_CONFIG.shortcutTools.Planning.map(([id]) => id));
+const assignableKeys = ["", "Shift+"].flatMap(prefix =>
+  Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", letter => prefix + letter)
+).filter(key => !lockedShortcuts.has(key));
+const customKeys = new Map();
+let rememberKeys = true;
+try {
+  const saved = JSON.parse(localStorage.getItem(shortcutStore) || "{}");
+  const free = new Set(assignableKeys);
+  for (const [, rows] of toolGroups) {
+    for (const [id] of rows) {
+      if (free.delete(saved?.[id])) customKeys.set(id, saved[id]);
+    }
+  }
+} catch {
+  // A damaged preference or disabled storage must not block startup.
+}
+
+function applyShortcuts() {
+  for (const id of shortcutTargets.values()) $(id)?.removeAttribute("aria-keyshortcuts");
+  shortcutTargets.clear();
+  for (const [key, id] of lockedShortcuts) shortcutTargets.set(key, id);
+  for (const [id, key] of customKeys) {
+    if ($(id) && (!planningShortcuts.has(id) || planningEnabled)) shortcutTargets.set(key, id);
+  }
+  for (const [key, id] of shortcutTargets) $(id)?.setAttribute("aria-keyshortcuts", key);
+}
+
+function updateKeyChoices() {
+  const used = new Set(customKeys.values());
+  for (const field of $("key-tools").querySelectorAll("select")) {
+    const current = customKeys.get(field.dataset.action) || "";
+    field.replaceChildren(new Option("Unassigned", ""));
+    for (const code of assignableKeys) {
+      if (!used.has(code) || current === code) field.add(new Option(code.replace("+", " + "), code));
+    }
+    field.value = current;
+    field.classList.toggle("assigned", !!current);
+  }
+  $("key-status").textContent = rememberKeys ? "Changes are saved in this browser." :
+    "Browser storage is unavailable. Changes apply to this tab only.";
+}
+
+function updateKeyFilter() {
+  const query = $("key-search").value.toLowerCase().trim();
+  let any = false;
+  for (const section of $("key-tools").children) {
+    let found = false;
+    for (const row of section.querySelectorAll("label")) {
+      row.hidden = !row.dataset.search.includes(query);
+      if (!row.hidden) found = true;
+    }
+    section.hidden = !found;
+    if (found) any = true;
+  }
+  $("no-key-tools").hidden = any;
+}
+
+function renderShortcutTools() {
+  const list = $("key-tools");
+  list.replaceChildren();
+  for (const [title, rows] of toolGroups) {
+    if (title === "Planning" && $("planning-keys").hidden) continue;
+    const section = add(list, "section");
+    add(section, "h3", title);
+    for (const [id, , label] of rows) {
+      const row = add(section, "label", label);
+      row.dataset.search = (title + " " + label).toLowerCase();
+      const field = add(row, "select");
+      field.dataset.action = id;
+      field.setAttribute("aria-label", title + " / " + label);
+      field.onchange = () => {
+        const key = field.value;
+        if (!key) customKeys.delete(id);
+        else if (assignableKeys.includes(key) && !Array.from(customKeys.values()).includes(key)) {
+          customKeys.set(id, key);
+        } else return updateKeyChoices();
+        try {
+          localStorage.setItem(shortcutStore, JSON.stringify(Object.fromEntries(customKeys)));
+          rememberKeys = true;
+        } catch { rememberKeys = false; }
+        applyShortcuts();
+        updateKeyChoices();
+      };
+    }
+  }
+  $("key-search").value = "";
+  updateKeyChoices();
+  updateKeyFilter();
+}
+
+function shortcutPage(custom) {
+  $("fixed-keys").hidden = custom;
+  $("custom-keys").hidden = !custom;
+  $("keys-custom").setAttribute("aria-pressed", String(custom));
+  $("keys-fixed").setAttribute("aria-pressed", String(!custom));
+  if (custom) $("key-search").focus();
+}
+
+$("key-search").oninput = updateKeyFilter;
+click("keys-fixed", () => shortcutPage(false));
+click("keys-custom", () => shortcutPage(true));
 click("shortcuts-button", () => {
   $("planning-keys").hidden = !(config ? planningEnabled : $("enable-planning").checked);
+  renderShortcutTools();
+  shortcutPage(false);
   $("shortcuts").showModal();
 });
 
@@ -1080,9 +1186,19 @@ function runShortcut(event) {
       event.ctrlKey || event.metaKey || event.altKey || !$("welcome").hidden) return;
   const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
   const id = shortcutTargets.get((event.shiftKey ? "Shift+" : "") + key);
-  if (!id || $(id).disabled) return;
+  const button = id && $(id);
+  if (!button || button.disabled) return;
   event.preventDefault();
-  $(id).click();
+  if (planningShortcuts.has(id) && id !== "open-reconstruction") {
+    const manual = button.closest(".reconstruction-manual");
+    if (manual) {
+      if ($("reconstruction-panel").hidden) $("open-reconstruction").click();
+      manual.open = true;
+    } else if (!$("reconstruction-panel").hidden) {
+      $("reconstruction-panel").querySelector(".reconstruction-header button").click();
+    }
+  }
+  button.click();
 }
 
 document.addEventListener("keydown", (event) => {

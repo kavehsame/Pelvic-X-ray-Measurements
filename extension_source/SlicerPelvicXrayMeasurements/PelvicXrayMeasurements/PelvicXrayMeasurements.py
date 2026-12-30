@@ -1078,7 +1078,7 @@ class PelvicXrayMeasurementsWidget(
         self.reconstruction_detail_summary.setTextFormat(qt.Qt.PlainText)
         detail_layout.addWidget(self.reconstruction_detail_summary)
         layout.addWidget(self.reconstruction_details)
-        manual = ctk.ctkCollapsibleButton()
+        manual = self.reconstruction_manual = ctk.ctkCollapsibleButton()
         manual.setText("Set or replace implant landmarks")
         manual.collapsed = True
         manual_layout = qt.QVBoxLayout(manual)

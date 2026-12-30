@@ -55,6 +55,7 @@ set(MODULE_PYTHON_RESOURCES
   Resources/PlacementHelp/tonnis.gif
   Resources/PlacementHelp/tools.json
   Resources/shortcuts.json
+  Resources/tool-shortcuts.json
   Resources/Icons/eye.svg
   Resources/Icons/eye-off.svg
   Resources/Icons/${MODULE_NAME}.svg
