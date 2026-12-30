@@ -6,7 +6,7 @@ alongside this document. User workflows are in the [web manual](web-manual.md)
 and the Slicer extension's `documentation.md`. Testing methods and limitations
 are in [testing](testing.md).
 
-## Version 1.8.3 workspace
+## Version 1.8.4 workspace
 
 Keep the tool map and looping GIFs in the module's `Resources/PlacementHelp`. Both editions use `tools.json`. Include each file in the module CMake resources. The web builder packages the same bytes in the verified Start download. The browser creates blob URLs before handing the runtime to the worker. Never load help over the network after Start. A tool without a recording keeps written instructions. Check all four combinations for each neck tool, both shaft buttons, a tool without a clip, and a side or case change.
 
@@ -16,7 +16,13 @@ Planning starts off. Keep the experimental warning visible immediately below eac
 
 Post-operative offsets require the active implant head and either the reference line or shaft axis. Seed the head guide at activation only. Never recalculate its midpoint on display refresh or import. The source roles remain editable. Test both sides, a tilted reference, shaft alignment, dragged endpoints and a CSV round trip. Smart placement uses the same geometry for new guides and keeps existing control points.
 
+## Side selection during navigation
+
+The web app flags moves within the case list in `loadCase`. The engine restores the target case into a candidate first, then applies the reader’s side and refreshes the side-specific settings and availability. Keep direct scene and CSV imports, same-image resume and Close Scene distinct from navigation. Slicer keeps its side selector across scene clears. Detach the plan view before removing scene nodes. Reconnect it on refresh.
+
 ## Visibility and keyboard controls
+
+`Resources/shortcuts.json` defines locked keys. `Resources/tool-shortcuts.json` maps editable button IDs to Slicer measurement keys or the two named Planning controls. One entry handles both shaft-axis buttons. Keep the two offset groups separate. Each edition accepts only installed tool IDs and unique unreserved letters with optional Shift. Save these preferences in browser local storage or Slicer settings, never in the case. Test reassignment, clearing, editor focus and Planning with both settings.
 
 Both editions use `Resources/shortcuts.json` and `Resources/Icons/eye.svg` and `eye-off.svg` from the Slicer module. Keep these files in CMake. The browser build embeds them in the page. The icon shows the current state. The tooltip describes the next click. Both shaft-axis rows reflect one visibility setting, including older scenes saved with a separate post-operative flag.
 

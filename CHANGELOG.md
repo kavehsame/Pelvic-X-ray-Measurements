@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.4
+
+- Keep the selected anatomical side when moving between images, including after export.
+- Open **Shortcuts → Custom tools** to assign or clear keys. The ten built-in shortcuts stay locked.
+- Disconnect the Slicer Planning display before removing the old scene during image changes.
+
 ## 1.8.3
 
 - Use the eye beside a measurement to hide or show its overlay. Both Femoral Shaft Axis rows now show the same state.
