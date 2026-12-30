@@ -287,6 +287,18 @@ def check_shortcuts(b):
     b.press("ArrowRight")
     b.press("s")
     assert b.js("caseIndex===0 && $('shortcuts').open && $('annotator-error').hidden")
+    b.click("#keys-custom")
+    assert b.js("""$('keys-custom').offsetHeight >= 28 &&
+        Object.values(APP_CONFIG.shortcutTools).flat().every(([id]) =>
+          planningShortcuts.has(id) && !planningEnabled || $(id))""")
+    assert b.js("""(() => {
+        const field = document.querySelector('[data-action="tool-lce"]');
+        const other = document.querySelector('[data-action="tool-sharp"]');
+        if (Array.from(field.options).some(option => lockedShortcuts.has(option.value))) return false;
+        field.value = 'B';
+        field.dispatchEvent(new Event('change'));
+        return shortcutTargets.get('B') === 'tool-lce' && !Array.from(other.options).some(o => o.value === 'B');
+    })()""")
     b.click("#shortcuts [data-close]")
     for field in ("annotator", "comments", "ball", "case-number", "count-line"):
         b.js(f"$('{field}').focus()")
@@ -298,11 +310,35 @@ def check_shortcuts(b):
     b.press("r", repeat=True)
     b.press("c", modifiers=2)
     b.press("a")
+    b.press("b")
     assert b.js("!busy && !snap.active_role && !$('auto-dialog').open")
+    b.click("#shortcuts-button")
+    b.click("#keys-custom")
+    assert b.js("""(() => {
+        const field = document.querySelector('[data-action="tool-lce"]');
+        if (field.value !== 'B') return false;
+        field.value = '';
+        field.dispatchEvent(new Event('change'));
+        return !shortcutTargets.has('B') && !$('tool-lce').hasAttribute('aria-keyshortcuts');
+    })()""")
+    b.click("#shortcuts [data-close]")
+    b.js("viewer.canvas.focus()")
+    b.click("#top-side-right")
+    b.wait("!busy && snap.state.pelvic_active_side==='right'")
     b.press("ArrowRight")
     b.wait("!busy && caseIndex===1")
+    assert b.js("$('side-right').getAttribute('aria-pressed')==='true' && $('side-badge').dataset.side==='right'")
+    b.js("$('case-number').value='1'; $('case-jump').requestSubmit()")
+    b.wait("!busy && caseIndex===0")
+    assert b.js("snap.state.pelvic_active_side==='right' && $('top-side-right').getAttribute('aria-pressed')==='true'")
+    b.click("#top-case-next")
+    b.wait("!busy && caseIndex===1")
+    b.click("#side-left")
+    b.wait("!busy && snap.state.pelvic_active_side==='left'")
+    b.js("viewer.canvas.focus()")
     b.press("ArrowLeft")
     b.wait("!busy && caseIndex===0")
+    assert b.js("$('top-side-left').getAttribute('aria-pressed')==='true' && $('side-badge').dataset.side==='left'")
 
 
 def check_replaced_scene(b, run_dir, first, second):
@@ -330,8 +366,9 @@ def check_replaced_scene(b, run_dir, first, second):
         assert b.js("snap.markups.some(m=>m.role==='right_implantNeckAxis')")
 
     edit_note("Replaced, α")
+    side = b.js("snap.state.pelvic_active_side")
     replace("#top-export")
-    assert b.js("caseIndex===1")
+    assert b.js("caseIndex===1") and b.js("snap.state.pelvic_active_side") == side
     back("Replaced, α")
     folder = run_dir / "replaced_export"
     assert collect_folder(b, "01-synthetic", folder) == second
@@ -508,7 +545,7 @@ def main():
                 assert abs(b.js("viewer.zoom") - zoom) < 0.00001
                 check_shortcuts(b)
                 checked(
-                    "Rotate, mirror, fit, zoom, navigation, shortcuts, focus guards and disabled prerequisites."
+                    "Rotate, mirror, fit, zoom, active side across navigation, locked and custom shortcuts, focus guards and disabled prerequisites."
                 )
 
                 b.press("r")

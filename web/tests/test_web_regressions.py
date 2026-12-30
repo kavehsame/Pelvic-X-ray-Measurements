@@ -238,3 +238,54 @@ def test_invalid_csv_coordinates_are_rejected(coordinates):
     )
     with pytest.raises(ValueError):
         read_csv(raw)
+
+
+def test_case_navigation_preserves_side_without_copying_measurements(session, tmp_path):
+    saved = session.serialize()
+    saved["settings"]["axis_options"]["right_neck"] = [True, True]
+    saved["settings"]["hidden_workflows"] = [session.controller.visibility_key("template_cup", "right")]
+    engine.operation("side", {"side": "right"})
+    (tmp_path / "image").write_bytes(png())
+    engine.operation("load", {"filename": "Next.png"})
+    fresh = engine.session
+    assert fresh.settings.pelvic_active_side == "right"
+    assert not fresh.serialize()["points"] and not fresh.controller._hidden_workflows
+    (tmp_path / "image").write_bytes(png())
+    engine.operation("load", {"filename": "First.png", "navigating": True, "cached": saved})
+    restored = engine.session
+    assert restored.settings.pelvic_active_side == "right"
+    assert restored.settings.pelvic_neck_use_single_guide
+    assert restored.settings.pelvic_hide_template_cup
+    assert restored.controller.axis_options("right", "neck") == (True, True)
+    assert restored.serialize()["points"] == saved["points"]
+    assert saved["settings"]["active_side"] == "left"
+    engine.operation("side", {"side": "left"})
+    assert not restored.settings.pelvic_neck_use_single_guide
+    assert not restored.settings.pelvic_hide_template_cup
+    assert restored.controller.axis_options("left", "neck") == (False, False)
+
+
+def test_loaded_side_is_independent_of_explicit_import_and_reset(session, tmp_path):
+    saved = session.serialize()
+    engine.operation("side", {"side": "right"})
+    (tmp_path / "image").write_bytes(png())
+    engine.operation("load", {"filename": "Saved.png", "cached": saved})
+    assert engine.session.settings.pelvic_active_side == "left"
+    engine.operation("side", {"side": "right"})
+    engine.operation("close", {})
+    assert engine.session.settings.pelvic_active_side == "left"
+
+
+def test_shortcuts_cover_all_placement_tools_without_duplicate_shaft_axis():
+    resource = REFERENCE.parents[3] / "PelvicXrayMeasurements/Resources"
+    locked = json.loads((resource / "shortcuts.json").read_bytes())
+    extras = json.loads((resource / "tool-shortcuts.json").read_bytes())
+    keys = [key for group in locked.values() for key, _, _ in group]
+    assert set(keys) == {"Left", "Right", "S", "Shift+S", "A", "H", "I", "F", "R", "C"}
+    fixed = {action for group in locked.values() for _, action, _ in group}
+    editable = [action for group in extras.values() for action, _, _ in group]
+    assert len(editable) == len(set(editable)) and fixed.isdisjoint(editable)
+    available = {"tool-" + tool.key for _, group in engine.WORKFLOW_SECTIONS for tool in group}
+    available.remove("tool-post_shaft_axis")
+    available.update({"tool-other_point", "tool-other_line", "tool-other_angle"})
+    assert available == {action for action in fixed.union(editable) if action.startswith("tool-")}
