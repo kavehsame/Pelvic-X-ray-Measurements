@@ -271,6 +271,11 @@ class Session:
             self.settings.pelvic_instruction = "Saved scene opened. You can edit the annotations."
         self.controller.update_derived()
 
+    def activate_side(self, side):
+        self.settings.pelvic_active_side = side
+        self.controller.sync_axis_options()
+        self.controller.update_derived()
+
     def orient(self):
         self.image = reorient(self.base_image, self.turns, self.mirrored)
         volume = self.scene.volume = Volume(self.image.pixels, self.image.native_affine())
@@ -549,6 +554,13 @@ def operation(action, args):
         if args.get("cached"):
             candidate.restore(args["cached"])
             candidate.settings.pelvic_instruction = "Working annotations restored."
+        # Navigation carries the reader's side, including on a cached or
+        # auto-resumed case. Explicit scene imports keep their saved side.
+        plain_image = not (args.get("cached") or args.get("saved_csv") or args["filename"].lower().endswith(".mrb"))
+        if s.image is not None and (args.get("navigating") or plain_image) and (
+            candidate.settings.pelvic_active_side != state.pelvic_active_side
+        ):
+            candidate.activate_side(state.pelvic_active_side)
         s = candidate
         render = True
     elif action == "close":
@@ -607,10 +619,8 @@ def operation(action, args):
     elif action == "side":
         c.store_axis_options()
         c.finish(silent=True)
-        state.pelvic_active_side = "right" if args["side"] == "right" else "left"
-        c.sync_axis_options()
         state.pelvic_instruction = "Choose a measurement tool for the active side."
-        c.update_derived()
+        s.activate_side("right" if args["side"] == "right" else "left")
     elif action == "ball":
         diameter = float(args["value"])
         if not 0 < diameter < 1000 or not np.isfinite(diameter):

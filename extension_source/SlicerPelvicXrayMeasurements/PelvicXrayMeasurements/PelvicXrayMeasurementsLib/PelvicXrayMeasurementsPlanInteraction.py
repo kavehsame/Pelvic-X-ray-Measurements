@@ -268,7 +268,7 @@ class PlanInteractionMixin:
         self._refresh_plan_display()
 
     def _refresh_plan_display(self):
-        if self._plan_view:
+        if self._plan_view and not self.case_transition_in_progress and not self.external_scene_load_in_progress:
             _, renderer, _, _, node, _ = self._plan_view
             template_display.sync_artwork(self.logic, renderer, node, self._plan_artwork)
             self._draw_rotation_handle()

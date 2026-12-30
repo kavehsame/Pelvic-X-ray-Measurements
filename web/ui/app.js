@@ -890,6 +890,7 @@ async function loadCase(index, {keepCurrent = true, reload = false} = {}) {
     if (csv) files.push(["annotations", await fileBytes(csv, 12_000_000)]);
     await command("load", {
       filename: selected.name, case_name: entry.file.name, cached: cached?.saved,
+      navigating: !reload && caseIndex >= 0 && index !== caseIndex,
       companion: !!related, saved_csv: !!csv, annotator: $("annotator").value.trim(),
     }, {reset: true, sync: true, files});
   }
